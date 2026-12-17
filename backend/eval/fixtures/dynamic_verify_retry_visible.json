@@ -1,0 +1,44 @@
+{
+  "itinerary": {
+    "summary": "镇江两日轻松游。",
+    "tips": ["少走路", "提前订票"],
+    "hotel_poi_id": "h_zj_1",
+    "days": [
+      {
+        "day_index": 1,
+        "theme": "西津渡",
+        "spot_poi_id": "s_zj_1",
+        "spot_reason": "平地古街",
+        "meal_poi_id": "m_zj_1",
+        "meal_notes": "不吃辣",
+        "daily_note": "傍晚散步"
+      },
+      {
+        "day_index": 2,
+        "theme": "金山",
+        "spot_poi_id": "s_zj_2",
+        "spot_reason": "有观光车",
+        "meal_poi_id": "m_zj_2",
+        "meal_notes": "清淡",
+        "daily_note": "节奏放慢"
+      }
+    ]
+  },
+  "candidate_poi_ids": ["s_zj_1", "s_zj_2", "m_zj_1", "m_zj_2", "h_zj_1"],
+  "events": [
+    {"type": "phase_start", "data": {"phase": "research"}},
+    {"type": "phase_end", "data": {"phase": "research"}, "ok": true},
+    {"type": "phase_start", "data": {"phase": "plan"}},
+    {"type": "submit_accepted", "tool_name": "submit_dynamic_itinerary"},
+    {"type": "phase_end", "data": {"phase": "plan"}, "ok": true},
+    {"type": "phase_start", "data": {"phase": "verify"}},
+    {"type": "phase_end", "data": {"phase": "verify"}, "ok": false},
+    {"type": "verify_retry", "reason": "景点重复，请替换第二天景点"},
+    {"type": "phase_start", "data": {"phase": "plan"}},
+    {"type": "submit_accepted", "tool_name": "submit_dynamic_itinerary"},
+    {"type": "phase_end", "data": {"phase": "plan"}, "ok": true},
+    {"type": "phase_start", "data": {"phase": "verify"}},
+    {"type": "phase_end", "data": {"phase": "verify"}, "ok": true}
+  ],
+  "token_usage": {"prompt_tokens": 68000, "completion_tokens": 9000}
+}

@@ -76,19 +76,19 @@ def test_generate_trip_itinerary_does_not_invent_fallback_entities(monkeypatch) 
 
     monkeypatch.setattr(
         trip_service,
-        "collect_trip_context",
-        lambda **_: (contexts, {"prompt_tokens": 0, "completion_tokens": 0}, {"prompt_tokens": 0, "completion_tokens": 0}, {"prompt_tokens": 0, "completion_tokens": 0}),
-    )
-    monkeypatch.setattr(
-        trip_service,
         "generate_planner_draft",
-        lambda *_: (None, {"prompt_tokens": 0, "completion_tokens": 0}),
+        lambda *args, **kwargs: (
+            None,
+            {"prompt_tokens": 0, "completion_tokens": 0},
+            contexts,
+        ),
     )
     monkeypatch.setattr(trip_service, "ENABLE_AMAP_ENRICHMENT", False)
 
     itinerary = generate_trip_itinerary(build_trip_request())
     serialized = itinerary.model_dump_json()
 
+    assert itinerary.session_id
     assert itinerary.days[0].spots[0].name == "大理古城-南门楼"
     assert itinerary.days[0].meals[0].name == "大理乐客特色小吃"
     assert all(day.hotel is not None and day.hotel.name == "大理邻步客栈" for day in itinerary.days)
@@ -172,6 +172,34 @@ def test_edit_trip_itinerary_can_apply_llm_day_edit(monkeypatch) -> None:
         "generate_day_edit_draft",
         lambda request, target_day: (FakeDayEditDraft(), {"prompt_tokens": 80, "completion_tokens": 30}),
     )
+    from app.agents.trip_planner_agent import PlannerDayDraft, PlannerDraft
+
+    base_draft = PlannerDraft(
+        summary="大理三日游",
+        tips=[],
+        days=[
+            PlannerDayDraft(
+                day_index=index,
+                theme=f"主题{index}",
+                spot_name=f"景点{index}",
+                spot_description="说明",
+                meal_name=f"餐厅{index}",
+                meal_notes="餐饮",
+                daily_note="备注",
+            )
+            for index in range(1, 4)
+        ],
+    )
+    monkeypatch.setattr(
+        trip_service,
+        "generate_planner_draft",
+        lambda *args, **kwargs: (
+            base_draft,
+            {"prompt_tokens": 0, "completion_tokens": 0},
+            ["大理攻略片段"],
+        ),
+    )
+    monkeypatch.setattr(trip_service, "ENABLE_AMAP_ENRICHMENT", False)
     original_itinerary = generate_trip_itinerary(build_trip_request())
 
     edit_request = TripEditRequest(
@@ -189,13 +217,305 @@ def test_edit_trip_itinerary_can_apply_llm_day_edit(monkeypatch) -> None:
     assert updated_itinerary.days[1].meals[0].name == "海景下午茶"
     assert updated_itinerary.days[1].notes[-1] == "下午再出发，去双廊慢慢看日落。"
 
-def test_generate_trip_itinerary_includes_local_guide_context() -> None:
+def test_edit_trip_adds_afternoon_spot_when_requested(monkeypatch) -> None:
+    """智能调整要求两个景点时，应写入下午景点而不是只改备注。"""
+    monkeypatch.setattr(trip_service, "ENABLE_AMAP_ENRICHMENT", False)
+
+    class FakeDayEditDraft:
+        theme = "双景点日"
+        spot_name = "天津之眼"
+        spot_description = "上午摩天轮"
+        meal_name = "狗不理"
+        meal_notes = "包子"
+        daily_note = "上午下午分段"
+        afternoon_spot_name = "意式风情区"
+        afternoon_spot_description = "下午街区"
+        dinner_name = None
+        dinner_notes = None
+
+    monkeypatch.setattr(
+        trip_service,
+        "generate_day_edit_draft",
+        lambda request, target_day: (
+            FakeDayEditDraft(),
+            {"prompt_tokens": 1, "completion_tokens": 1},
+        ),
+    )
+    monkeypatch.setattr(
+        trip_service,
+        "generate_planner_draft",
+        lambda *args, **kwargs: (
+            __import__(
+                "app.agents.trip_planner_agent", fromlist=["PlannerDraft", "PlannerDayDraft"]
+            ).PlannerDraft(
+                summary="x",
+                tips=[],
+                days=[
+                    __import__(
+                        "app.agents.trip_planner_agent",
+                        fromlist=["PlannerDayDraft"],
+                    ).PlannerDayDraft(
+                        day_index=i,
+                        theme=f"t{i}",
+                        spot_name=f"s{i}",
+                        spot_description="d",
+                        meal_name=f"m{i}",
+                        meal_notes="n",
+                        daily_note="note",
+                    )
+                    for i in range(1, 4)
+                ],
+            ),
+            {"prompt_tokens": 0, "completion_tokens": 0},
+            ["攻略"],
+        ),
+    )
+
+    original = generate_trip_itinerary(build_trip_request())
+    # 模拟动态城市已落地 POI：以前会因此拒绝改景点名/加第二景
+    original.days[2].spots[0].poi_id = "poi_spot"
+    original.days[2].meals[0].poi_id = "poi_meal"
+    if original.days[2].hotel is not None:
+        original.days[2].hotel.poi_id = "poi_hotel"
+
+    updated = edit_trip_itinerary(
+        TripEditRequest(
+            trip_id=original.trip_id,
+            current_itinerary=original,
+            user_instruction="这一天需要玩两个景点",
+            edit_scope="day_3",
+            preserve_constraints=[],
+        )
+    )
+    day3 = next(day for day in updated.days if day.day_index == 3)
+    assert len(day3.spots) == 2
+    assert day3.spots[0].name == "天津之眼"
+    assert day3.spots[1].name == "意式风情区"
+
+
+def test_generate_trip_itinerary_respects_transport_and_density(monkeypatch) -> None:
+    """适中节奏可装配下午景点/晚餐，并尊重市内交通偏好。"""
+    from app.agents.trip_planner_agent import PlannerDayDraft, PlannerDraft
+
+    draft = PlannerDraft(
+        summary="大理适中两日游",
+        tips=["带防晒"],
+        days=[
+            PlannerDayDraft(
+                day_index=1,
+                theme="古城半日",
+                spot_name="大理古城",
+                spot_description="上午漫步",
+                meal_name="大理乐客",
+                meal_notes="米线",
+                daily_note="节奏适中",
+                afternoon_spot_name="崇圣寺三塔",
+                afternoon_spot_description="下午看塔",
+                dinner_name="外婆桥",
+                dinner_notes="少辣",
+            ),
+            PlannerDayDraft(
+                day_index=2,
+                theme="洱海",
+                spot_name="洱海生态廊道",
+                spot_description="骑行",
+                meal_name="海景餐厅",
+                meal_notes="看海",
+                daily_note="傍晚返程",
+            ),
+            PlannerDayDraft(
+                day_index=3,
+                theme="喜洲",
+                spot_name="喜洲古镇",
+                spot_description="白族",
+                meal_name="喜洲粑粑",
+                meal_notes="小吃",
+                daily_note="轻松收尾",
+            ),
+        ],
+    )
+    monkeypatch.setattr(
+        trip_service,
+        "generate_planner_draft",
+        lambda *args, **kwargs: (
+            draft,
+            {"prompt_tokens": 10, "completion_tokens": 5},
+            ["大理古城攻略片段"],
+        ),
+    )
+    monkeypatch.setattr(trip_service, "ENABLE_AMAP_ENRICHMENT", False)
+
+    request = build_trip_request()
+    request.pace = "适中"
+    request.local_transport = "公共交通优先"
+    request.intercity_mode = "高铁"
+    itinerary = generate_trip_itinerary(request)
+
+    day1 = itinerary.days[0]
+    assert len(day1.spots) == 2
+    assert day1.spots[1].name == "崇圣寺三塔"
+    assert [meal.meal_type for meal in day1.meals] == ["午餐", "晚餐"]
+    assert day1.transport[0].mode == "公共交通"
+    assert any("高铁" in tip for tip in itinerary.tips)
+
+
+def test_generate_trip_itinerary_keeps_relaxed_demo_sparse(monkeypatch) -> None:
+    """轻松节奏且无两景点备注时保持单景单餐，避免演示变重。"""
+    from app.agents.trip_planner_agent import PlannerDayDraft, PlannerDraft
+
+    draft = PlannerDraft(
+        summary="大理轻松三日游",
+        tips=[],
+        days=[
+            PlannerDayDraft(
+                day_index=index,
+                theme=f"主题{index}",
+                spot_name=f"景点{index}",
+                spot_description="说明",
+                meal_name=f"餐厅{index}",
+                meal_notes="餐饮",
+                daily_note="备注",
+                afternoon_spot_name=f"下午景点{index}",
+                dinner_name=f"晚餐{index}",
+            )
+            for index in range(1, 4)
+        ],
+    )
+    monkeypatch.setattr(
+        trip_service,
+        "generate_planner_draft",
+        lambda *args, **kwargs: (
+            draft,
+            {"prompt_tokens": 1, "completion_tokens": 1},
+            ["攻略"],
+        ),
+    )
+    monkeypatch.setattr(trip_service, "ENABLE_AMAP_ENRICHMENT", False)
+
+    request = build_trip_request()
+    request.special_notes = "不想太早起床"
+    itinerary = generate_trip_itinerary(request)
+    assert all(len(day.spots) == 1 for day in itinerary.days)
+    assert all(len(day.meals) == 1 for day in itinerary.days)
+
+
+def test_generate_trip_itinerary_two_spots_from_notes_even_if_relaxed(monkeypatch) -> None:
+    """备注要求两景点时，轻松节奏也要装配上下午景点。"""
+    from app.agents.trip_planner_agent import PlannerDayDraft, PlannerDraft
+
+    draft = PlannerDraft(
+        summary="天津两日",
+        tips=[],
+        days=[
+            PlannerDayDraft(
+                day_index=1,
+                theme="海河日",
+                spot_name="天津之眼",
+                spot_description="上午",
+                meal_name="狗不理",
+                meal_notes="包子",
+                daily_note="两景点",
+                afternoon_spot_name="意式风情区",
+                afternoon_spot_description="下午",
+                dinner_name="耳朵眼炸糕",
+                dinner_notes="小吃",
+            ),
+            PlannerDayDraft(
+                day_index=2,
+                theme="滨海",
+                spot_name="东疆湾海滩",
+                spot_description="看海",
+                meal_name="海鲜楼",
+                meal_notes="海鲜",
+                daily_note="日出",
+            ),
+            PlannerDayDraft(
+                day_index=3,
+                theme="收尾",
+                spot_name="五大道",
+                spot_description="建筑",
+                meal_name="煎饼果子",
+                meal_notes="早餐风味",
+                daily_note="轻松",
+            ),
+        ],
+    )
+    monkeypatch.setattr(
+        trip_service,
+        "generate_planner_draft",
+        lambda *args, **kwargs: (
+            draft,
+            {"prompt_tokens": 1, "completion_tokens": 1},
+            ["攻略"],
+        ),
+    )
+    monkeypatch.setattr(trip_service, "ENABLE_AMAP_ENRICHMENT", False)
+
+    request = build_trip_request()
+    request.destination = "天津"
+    request.pace = "轻松"
+    request.special_notes = (
+        "需要一天游玩两个景点，分别是上午到下午，下午到晚上，最好看海看日出，避雷网红"
+    )
+    itinerary = generate_trip_itinerary(request)
+    assert len(itinerary.days[0].spots) == 2
+    assert itinerary.days[0].spots[1].name == "意式风情区"
+
+
+def test_generate_trip_itinerary_includes_local_guide_context(monkeypatch) -> None:
     """测试生成结果已经开始包含本地攻略检索信息。"""
+    from app.agents.trip_planner_agent import PlannerDayDraft, PlannerDraft
+
+    draft = PlannerDraft(
+        summary="大理轻松三日游，覆盖古城与洱海。",
+        tips=["防晒"],
+        days=[
+            PlannerDayDraft(
+                day_index=1,
+                theme="古城",
+                spot_name="大理古城",
+                spot_description="慢游",
+                meal_name="大理乐客",
+                meal_notes="米线",
+                daily_note="轻松",
+            ),
+            PlannerDayDraft(
+                day_index=2,
+                theme="洱海",
+                spot_name="洱海生态廊道",
+                spot_description="骑行",
+                meal_name="海景餐厅",
+                meal_notes="看海",
+                daily_note="傍晚",
+            ),
+            PlannerDayDraft(
+                day_index=3,
+                theme="喜洲",
+                spot_name="喜洲古镇",
+                spot_description="白族",
+                meal_name="喜洲粑粑",
+                meal_notes="小吃",
+                daily_note="返程",
+            ),
+        ],
+    )
+    monkeypatch.setattr(
+        trip_service,
+        "generate_planner_draft",
+        lambda *args, **kwargs: (
+            draft,
+            {"prompt_tokens": 10, "completion_tokens": 5},
+            ["大理古城攻略片段", "洱海生态廊道攻略片段"],
+        ),
+    )
+    monkeypatch.setattr(trip_service, "ENABLE_AMAP_ENRICHMENT", False)
+
     itinerary = generate_trip_itinerary(build_trip_request())
 
     joined_notes = "\n".join(itinerary.source_notes)
     joined_spots = "\n".join(day.spots[0].name for day in itinerary.days if day.spots)
 
+    assert itinerary.session_id
     assert len(itinerary.source_notes) >= 2
     assert "大理" in joined_notes
     assert (

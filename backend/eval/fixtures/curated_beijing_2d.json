@@ -1,0 +1,32 @@
+{
+  "itinerary": {
+    "summary": "北京两日人文线：故宫与八达岭长城。",
+    "tips": ["提前预约门票", "长城建议早出发"],
+    "days": [
+      {
+        "day_index": 1,
+        "theme": "中轴文化",
+        "spot_name": "故宫",
+        "spot_description": "明清宫廷建筑群",
+        "meal_name": "景山附近京菜",
+        "meal_notes": "清淡为主",
+        "daily_note": "尽量错峰入园"
+      },
+      {
+        "day_index": 2,
+        "theme": "长城一日",
+        "spot_name": "八达岭长城",
+        "spot_description": "经典城墙段",
+        "meal_name": "农家菜",
+        "meal_notes": "少油",
+        "daily_note": "注意防滑"
+      }
+    ]
+  },
+  "events": [
+    {"type": "tool_execution_start", "tool_name": "search_travel_guide"},
+    {"type": "tool_execution_end", "tool_name": "search_travel_guide", "ok": true},
+    {"type": "submit_accepted", "tool_name": "submit_itinerary"}
+  ],
+  "token_usage": {"prompt_tokens": 9000, "completion_tokens": 1200}
+}

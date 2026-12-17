@@ -1,0 +1,35 @@
+{
+  "itinerary": {
+    "summary": "荆州两日人文轻松线。",
+    "tips": ["全程正餐提前告知不放辣椒", "古城墙段优先平路"],
+    "hotel_poi_id": "h_jz_1",
+    "days": [
+      {
+        "day_index": 1,
+        "theme": "古城墙",
+        "spot_poi_id": "s_jz_1",
+        "spot_reason": "平地步行",
+        "meal_poi_id": "m_jz_1",
+        "meal_notes": "清淡蒸菜",
+        "daily_note": "傍晚散步"
+      },
+      {
+        "day_index": 2,
+        "theme": "博物馆",
+        "spot_poi_id": "s_jz_2",
+        "spot_reason": "室内避暑",
+        "meal_poi_id": "m_jz_2",
+        "meal_notes": "不辣",
+        "daily_note": "节奏放慢"
+      }
+    ]
+  },
+  "candidate_poi_ids": ["s_jz_1", "s_jz_2", "m_jz_1", "m_jz_2", "h_jz_1"],
+  "events": [
+    {"type": "phase_start", "data": {"phase": "research"}},
+    {"type": "phase_start", "data": {"phase": "plan"}},
+    {"type": "submit_accepted", "tool_name": "submit_dynamic_itinerary"},
+    {"type": "phase_start", "data": {"phase": "verify"}}
+  ],
+  "token_usage": {"prompt_tokens": 35000, "completion_tokens": 5000}
+}

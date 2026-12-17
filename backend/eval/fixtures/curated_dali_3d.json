@@ -1,0 +1,43 @@
+{
+  "itinerary": {
+    "summary": "大理三日慢游，古城漫步与洱海骑行。",
+    "tips": ["注意防晒", "洱海生态廊道请遵守骑行规则"],
+    "days": [
+      {
+        "day_index": 1,
+        "theme": "古城初见",
+        "spot_name": "大理古城",
+        "spot_description": "适合傍晚散步拍照",
+        "meal_name": "古城铜锅鱼",
+        "meal_notes": "清淡口味",
+        "daily_note": "晚上在人民路走走"
+      },
+      {
+        "day_index": 2,
+        "theme": "洱海风光",
+        "spot_name": "洱海生态廊道",
+        "spot_description": "骑行看海",
+        "meal_name": "双廊海鲜",
+        "meal_notes": "少辣",
+        "daily_note": "避开正午暴晒"
+      },
+      {
+        "day_index": 3,
+        "theme": "喜洲慢节奏",
+        "spot_name": "喜洲古镇",
+        "spot_description": "白族建筑与扎染",
+        "meal_name": "喜洲粑粑",
+        "meal_notes": "当地小吃",
+        "daily_note": "返程前买伴手礼"
+      }
+    ]
+  },
+  "events": [
+    {"type": "session_start"},
+    {"type": "tool_execution_start", "tool_name": "search_travel_guide"},
+    {"type": "tool_execution_end", "tool_name": "search_travel_guide", "ok": true},
+    {"type": "submit_accepted", "tool_name": "submit_itinerary"},
+    {"type": "session_end", "data": {"status": "completed"}}
+  ],
+  "token_usage": {"prompt_tokens": 12000, "completion_tokens": 1800}
+}

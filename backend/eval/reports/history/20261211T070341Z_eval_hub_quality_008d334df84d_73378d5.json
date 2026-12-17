@@ -1,0 +1,30 @@
+{
+  "generated_at": "2026-12-11T07:03:40.917375+00:00",
+  "profile": "quality",
+  "layers_requested": [
+    "rag_retrieval"
+  ],
+  "passed": false,
+  "layers": {
+    "rag_retrieval": {
+      "layer_id": "rag_retrieval",
+      "passed": false,
+      "skipped": false,
+      "skip_reason": null,
+      "error": "FileNotFoundError: [Errno 2] No such file or directory: 'D:\\\\shoubull\\\\zhilv-yuntu\\\\backend\\\\eval\\\\rag_eval_cases.json'",
+      "summary": {},
+      "results": []
+    }
+  },
+  "report_kind": "eval_hub",
+  "knowledge_version": {
+    "version_id": "008d334df84d",
+    "content_hash": "008d334df84df3791d7e2587fe5a9be9d900b75f07687dbcc4ef515a6101bd99",
+    "embedding_model": "qwen3.7-text-embedding-flash",
+    "chunk_count": 79,
+    "ingested_at": "2026-12-11T06:39:47.674223+00:00",
+    "status": "published",
+    "source": "manifest"
+  },
+  "git_sha": "73378d5"
+}

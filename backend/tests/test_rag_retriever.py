@@ -18,7 +18,7 @@ def test_retrieve_travel_guide_formats_chunks_as_text(monkeypatch) -> None:
         query: str, top_k: int = 3
     ) -> tuple[list[dict[str, str]], dict[str, int]]:
         assert query == "大理 古城 美食"
-        assert top_k == 8
+        assert top_k == 6  # max(top_k*2, 6) when request top_k=2
         return [
             {
                 "source": "dali_guide.md",

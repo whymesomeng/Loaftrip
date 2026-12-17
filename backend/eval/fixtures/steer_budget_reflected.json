@@ -1,0 +1,33 @@
+{
+  "itinerary": {
+    "summary": "成都两日美食线，总预算控制在 1800 元内。",
+    "tips": ["已按 steer 调整：总预算约 1800", "少安排高消费项目"],
+    "days": [
+      {
+        "day_index": 1,
+        "theme": "宽窄巷子",
+        "spot_name": "宽窄巷子",
+        "spot_description": "市井慢逛",
+        "meal_name": "小吃集合",
+        "meal_notes": "控制人均",
+        "daily_note": "步行即可"
+      },
+      {
+        "day_index": 2,
+        "theme": "锦里夜色",
+        "spot_name": "锦里",
+        "spot_description": "夜景与小吃",
+        "meal_name": "盖碗茶配点心",
+        "meal_notes": "清淡",
+        "daily_note": "控制交通花费"
+      }
+    ]
+  },
+  "events": [
+    {"type": "steer_received", "reason": "预算改为1800"},
+    {"type": "tool_execution_start", "tool_name": "search_travel_guide"},
+    {"type": "tool_execution_end", "tool_name": "search_travel_guide", "ok": true},
+    {"type": "submit_accepted", "tool_name": "submit_itinerary"}
+  ],
+  "token_usage": {"prompt_tokens": 11000, "completion_tokens": 1600}
+}

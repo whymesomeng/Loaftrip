@@ -93,10 +93,11 @@ def itinerary_to_markdown(trip_detail: TripDetailResponse) -> str:
             ]
         )
 
-        for spot in day.spots:
+        for index, spot in enumerate(day.spots):
+            label = "上午景点" if index == 0 else "下午景点"
             lines.extend(
                 [
-                    f"- 主要景点：{spot.name}",
+                    f"- {label}：{spot.name}",
                     f"  - 时间：{spot.start_time or '待定'} - {spot.end_time or '待定'}",
                     f"  - 说明：{spot.description or '无'}",
                 ]
@@ -114,6 +115,17 @@ def itinerary_to_markdown(trip_detail: TripDetailResponse) -> str:
             lines.append(
                 f"- 住宿安排：{day.hotel.name}（{day.hotel.level or '未标注档次'}）"
             )
+
+        for leg in day.transport:
+            route = ""
+            if leg.from_place or leg.to_place:
+                route = f"（{leg.from_place or '出发地'} → {leg.to_place or '目的地'}）"
+            detail = ""
+            if leg.distance_km is not None:
+                detail = f"，约 {leg.distance_km:.2f} km / {leg.estimated_minutes or 0} 分钟"
+            elif leg.duration:
+                detail = f"，{leg.duration}"
+            lines.append(f"- 交通：{leg.mode}{route}{detail}")
 
         for note in day.notes:
             lines.append(f"- 备注：{note}")
@@ -333,8 +345,9 @@ def itinerary_to_pdf_bytes(trip_detail: TripDetailResponse) -> bytes:
         if day.date:
             story.append(Paragraph(f"日期：{day.date.isoformat()}", body_style))
 
-        for spot in day.spots:
-            story.append(Paragraph(f"主要景点：{_safe_text(spot.name)}", body_style))
+        for index, spot in enumerate(day.spots):
+            label = "上午景点" if index == 0 else "下午景点"
+            story.append(Paragraph(f"{label}：{_safe_text(spot.name)}", body_style))
             image_url = getattr(spot, "image_url", None)
             spot_image = _load_pdf_image(image_url or "", max_width=72 * mm, max_height=42 * mm)
             if spot_image is not None:
@@ -370,6 +383,17 @@ def itinerary_to_pdf_bytes(trip_detail: TripDetailResponse) -> bytes:
                     body_style,
                 )
             )
+
+        for leg in day.transport:
+            route = ""
+            if leg.from_place or leg.to_place:
+                route = f"（{_safe_text(leg.from_place or '出发地')} → {_safe_text(leg.to_place or '目的地')}）"
+            detail = ""
+            if leg.distance_km is not None:
+                detail = f"，约 {leg.distance_km:.2f} km / {leg.estimated_minutes or 0} 分钟"
+            elif leg.duration:
+                detail = f"，{_safe_text(leg.duration)}"
+            story.append(Paragraph(f"交通：{_safe_text(leg.mode)}{route}{detail}", body_style))
 
         for note in day.notes:
             story.append(Paragraph(f"备注：{_safe_text(note)}", note_style))

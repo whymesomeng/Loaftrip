@@ -303,14 +303,65 @@ async function handleEdit() {
               <span class="ios-muted">{{ formatShortDate(day.date) }}</span>
             </summary>
             <div class="ios-day__body">
-              <div><span class="ios-muted">主要景点：</span>{{ day.spots[0]?.name || "未安排" }}</div>
-              <div><span class="ios-muted">景点地址：</span>{{ day.spots[0]?.address || day.spots[0]?.location || "待补充" }}</div>
-              <div><span class="ios-muted">餐饮建议：</span>{{ day.meals[0]?.name || "未安排" }}</div>
-              <div><span class="ios-muted">餐饮地址：</span>{{ day.meals[0]?.address || "待补充" }}</div>
+              <div
+                v-for="(spot, spotIndex) in day.spots"
+                :key="`${day.day_index}-spot-${spotIndex}`"
+                class="ios-day__block"
+              >
+                <div>
+                  <span class="ios-muted">{{ spotIndex === 0 ? "上午景点" : "下午景点" }}：</span>
+                  {{ spot.name }}
+                  <span v-if="spot.start_time || spot.end_time" class="ios-muted">
+                    （{{ spot.start_time || "待定" }}-{{ spot.end_time || "待定" }}）
+                  </span>
+                </div>
+                <div><span class="ios-muted">地址：</span>{{ spot.address || spot.location || "待补充" }}</div>
+              </div>
+              <div v-if="!day.spots.length"><span class="ios-muted">景点：</span>未安排</div>
+
+              <div
+                v-for="(meal, mealIndex) in day.meals"
+                :key="`${day.day_index}-meal-${mealIndex}`"
+                class="ios-day__block"
+              >
+                <div><span class="ios-muted">{{ meal.meal_type || "餐饮" }}：</span>{{ meal.name }}</div>
+                <div><span class="ios-muted">地址：</span>{{ meal.address || "待补充" }}</div>
+              </div>
+              <div v-if="!day.meals.length"><span class="ios-muted">餐饮：</span>未安排</div>
+
               <div><span class="ios-muted">住宿安排：</span>{{ day.hotel?.name || "未安排" }}</div>
               <div><span class="ios-muted">住宿地址：</span>{{ day.hotel?.address || day.hotel?.location || "待补充" }}</div>
-              <div><span class="ios-muted">交通信息：</span>{{ day.transport[0]?.distance_km != null ? `${day.transport[0].distance_km.toFixed(2)} km / ${day.transport[0].estimated_minutes ?? 0} 分钟` : day.transport[0]?.duration || "待补充" }}</div>
-              <div><span class="ios-muted">备注：</span>{{ day.notes[day.notes.length - 1] || "无" }}</div>
+
+              <div
+                v-for="(leg, legIndex) in day.transport"
+                :key="`${day.day_index}-transport-${legIndex}`"
+                class="ios-day__block"
+              >
+                <div>
+                  <span class="ios-muted">交通{{ day.transport.length > 1 ? ` ${legIndex + 1}` : "" }}：</span>
+                  {{ leg.mode }}
+                  <template v-if="leg.from_place || leg.to_place">
+                    （{{ leg.from_place || "出发地" }} → {{ leg.to_place || "目的地" }}）
+                  </template>
+                </div>
+                <div>
+                  <span class="ios-muted">预计：</span>
+                  {{
+                    leg.distance_km != null
+                      ? `${leg.distance_km.toFixed(2)} km / ${leg.estimated_minutes ?? 0} 分钟`
+                      : leg.duration || "待补充"
+                  }}
+                </div>
+              </div>
+              <div v-if="!day.transport.length"><span class="ios-muted">交通：</span>待补充</div>
+
+              <div
+                v-for="(note, noteIndex) in day.notes"
+                :key="`${day.day_index}-note-${noteIndex}`"
+              >
+                <span class="ios-muted">备注：</span>{{ note }}
+              </div>
+              <div v-if="!day.notes.length"><span class="ios-muted">备注：</span>无</div>
             </div>
           </details>
         </div>
@@ -677,6 +728,11 @@ async function handleEdit() {
   color: #3C3C43;
   line-height: 1.7;
   border-top: 0.5px solid rgba(0, 0, 0, 0.06);
+}
+
+.ios-day__block {
+  display: grid;
+  gap: 2px;
 }
 
 /* 空状态 */

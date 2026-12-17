@@ -534,8 +534,45 @@ def test_export_trip_pdf_returns_pdf_bytes(monkeypatch) -> None:
     assert response.content.startswith(b"%PDF")
 
 
-def test_generate_trip_response_includes_rag_context() -> None:
-    """测试生成接口返回结果里包含最小 RAG 痕迹。"""
+def test_generate_trip_response_includes_rag_context(monkeypatch) -> None:
+    """测试生成接口返回结果里包含最小 RAG 痕迹，并附带 session_id。"""
+    from app.models.schemas import BudgetBreakdown, Itinerary, TokenUsage
+
+    def fake_generate(request):
+        return Itinerary(
+            trip_id="trip_dali_rag_note",
+            destination=request.destination,
+            summary="大理测试行程",
+            days=[],
+            estimated_budget=0,
+            budget_breakdown=BudgetBreakdown(),
+            tips=[],
+            source_notes=[
+                "已参考本地攻略知识库中关于大理的内容。",
+                "Itinerary is assembled by trip_service.py and can optionally use LangChain structured output.",
+            ],
+            token_usage=TokenUsage(),
+            session_id="sess_test_rag_note",
+        )
+
+    monkeypatch.setattr(trip_route, "generate_trip_itinerary", fake_generate)
+    monkeypatch.setattr(
+        trip_route,
+        "resolve_city",
+        lambda destination: CityResolutionResult(
+            requested_city=destination,
+            city="大理",
+            tier=CityCoverageTier.CURATED,
+            knowledge_status=CityKnowledgeStatus.READY,
+            source_type="local_knowledge",
+            adcode="532901",
+            administrative_level="city",
+            latitude=25.6,
+            longitude=100.2,
+            resolution_reason="curated",
+        ),
+    )
+
     response = client.post("/trip/generate", json=build_generate_payload())
 
     assert response.status_code == 200
@@ -544,3 +581,4 @@ def test_generate_trip_response_includes_rag_context() -> None:
 
     assert len(data["source_notes"]) >= 2
     assert "大理" in joined_notes
+    assert data["session_id"] == "sess_test_rag_note"

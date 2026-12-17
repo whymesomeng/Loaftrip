@@ -19,6 +19,7 @@ from app.rag.retriever import retrieve_travel_guide_chunks
 
 DEFAULT_CASES_PATH = BACKEND_DIR / "eval" / "rag_eval_cases.json"
 
+
 def _load_cases(path: Path) -> list[dict[str, Any]]:
     with path.open("r", encoding="utf-8") as file:
         data = json.load(file)
@@ -38,6 +39,32 @@ def _contains_any(text: str, keywords: list[str]) -> bool:
 
 def _count_keyword_hits(text: str, keywords: list[str]) -> int:
     return sum(1 for keyword in keywords if keyword in text)
+
+
+def _chunk_identity(chunk: dict[str, Any]) -> str:
+    return f"{chunk.get('source', '')}|{chunk.get('title', '')}"
+
+
+def _has_strict_gold(case: dict[str, Any]) -> bool:
+    return bool(case.get("expected_chunk_ids") or case.get("expected_titles"))
+
+
+def _chunk_matches_gold(chunk: dict[str, Any], case: dict[str, Any]) -> bool:
+    """优先严格金标（chunk_id / 精确标题），否则回退旧版标题关键词 OR。"""
+    expected_ids = [str(item) for item in list(case.get("expected_chunk_ids") or [])]
+    expected_titles = [str(item) for item in list(case.get("expected_titles") or [])]
+    title = str(chunk.get("title", ""))
+    identity = _chunk_identity(chunk)
+
+    if expected_ids or expected_titles:
+        if expected_ids and identity in expected_ids:
+            return True
+        if expected_titles and title in expected_titles:
+            return True
+        return False
+
+    keywords = [str(item) for item in list(case.get("expected_title_keywords") or [])]
+    return _contains_any(title, keywords)
 
 
 def _evaluate_case(case: dict[str, Any], known_destinations: set[str]) -> dict[str, Any]:
@@ -63,26 +90,35 @@ def _evaluate_case(case: dict[str, Any], known_destinations: set[str]) -> dict[s
     noise_title_keywords = list(case.get("noise_title_keywords", []))
 
     titles = [str(chunk.get("title", "")) for chunk in chunks]
+    identities = [_chunk_identity(chunk) for chunk in chunks]
     combined_text = "\n".join(
         f"{chunk.get('title', '')}\n{chunk.get('text', '')}" for chunk in chunks
     )
 
     top1_title = titles[0] if titles else ""
-    top1_title_hit = _contains_any(top1_title, expected_title_keywords)
-    topk_title_hit = any(_contains_any(title, expected_title_keywords) for title in titles)
+    top1_identity = identities[0] if identities else ""
+    gold_mode = "strict" if _has_strict_gold(case) else "legacy_keyword_or"
+
+    top1_title_hit = bool(chunks) and _chunk_matches_gold(chunks[0], case)
+    topk_title_hit = any(_chunk_matches_gold(chunk, case) for chunk in chunks)
+
+    # 即使有严格金标，仍保留旧 keyword-OR，便于和历史分数对照
+    legacy_top1_keyword_hit = _contains_any(top1_title, expected_title_keywords)
+    legacy_topk_keyword_hit = any(
+        _contains_any(title, expected_title_keywords) for title in titles
+    )
+
     required_keyword_hits = _count_keyword_hits(combined_text, required_content_keywords)
     noise_count = sum(
         1 for title in titles if _contains_any(title, noise_title_keywords)
     )
 
-    # MRR: 第一个命中期望关键词的结果排名的倒数
     reciprocal_rank = 0.0
-    for rank, title in enumerate(titles, start=1):
-        if _contains_any(title, expected_title_keywords):
+    for rank, chunk in enumerate(chunks, start=1):
+        if _chunk_matches_gold(chunk, case):
             reciprocal_rank = 1.0 / rank
             break
 
-    # 跨目的地污染：直接比较 Chunk metadata.destination，缺失也视为污染。
     pollution_count = 0
     for chunk in chunks:
         if str(chunk.get("destination", "")) != destination:
@@ -92,9 +128,13 @@ def _evaluate_case(case: dict[str, Any], known_destinations: set[str]) -> dict[s
         "id": case.get("id", "<unknown>"),
         "destination": destination,
         "query": query,
+        "gold_mode": gold_mode,
         "top1_title": top1_title,
+        "top1_identity": top1_identity,
         "top1_title_hit": top1_title_hit,
         "topk_title_hit": topk_title_hit,
+        "legacy_top1_keyword_hit": legacy_top1_keyword_hit,
+        "legacy_topk_keyword_hit": legacy_topk_keyword_hit,
         "required_keyword_hits": required_keyword_hits,
         "required_keyword_total": len(required_content_keywords),
         "noise_count": noise_count,
@@ -104,6 +144,7 @@ def _evaluate_case(case: dict[str, Any], known_destinations: set[str]) -> dict[s
         "embedding_prompt_tokens": embedding_usage.get("prompt_tokens", 0),
         "rerank_prompt_tokens": rerank_usage.get("prompt_tokens", 0),
         "titles": titles,
+        "identities": identities,
     }
 
 
@@ -111,9 +152,12 @@ def _print_case_result(result: dict[str, Any]) -> None:
     print(f"case: {result['id']}")
     print(f"destination: {result['destination']}")
     print(f"query: {result['query']}")
+    print(f"gold_mode: {result['gold_mode']}")
     print(f"top1_title: {result['top1_title']}")
+    print(f"top1_identity: {result.get('top1_identity', '')}")
     print(f"top1_title_hit: {result['top1_title_hit']}")
     print(f"topk_title_hit: {result['topk_title_hit']}")
+    print(f"legacy_top1_keyword_hit: {result.get('legacy_top1_keyword_hit')}")
     print(
         "required_keyword_hits: "
         f"{result['required_keyword_hits']}/{result['required_keyword_total']}"
@@ -143,47 +187,120 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main() -> int:
-    args = build_parser().parse_args()
-    cases = _load_cases(args.cases)
-    known_destinations = _collect_case_destinations(cases)
-    results = [_evaluate_case(case, known_destinations) for case in cases]
-
-    for result in results:
-        _print_case_result(result)
-
+def summarize_rag_results(
+    cases: list[dict[str, Any]],
+    results: list[dict[str, Any]],
+) -> dict[str, Any]:
     total = len(results)
+    if total == 0:
+        return {
+            "cases": 0,
+            "top1_title_hit_rate": 0.0,
+            "topk_title_hit_rate": 0.0,
+            "mrr": 0.0,
+            "noise_rate": 0.0,
+            "cross_destination_pollution": 0,
+        }
+
     top1_hits = sum(1 for result in results if result["top1_title_hit"])
     topk_hits = sum(1 for result in results if result["topk_title_hit"])
+    legacy_top1_hits = sum(
+        1 for result in results if result.get("legacy_top1_keyword_hit")
+    )
     total_noise = sum(int(result["noise_count"]) for result in results)
     total_required_hits = sum(int(result["required_keyword_hits"]) for result in results)
     total_required_keywords = sum(
         int(result["required_keyword_total"]) for result in results
     )
     mrr = sum(result["reciprocal_rank"] for result in results) / total
-    noise_rate = total_noise / (total * int(cases[0].get("top_k", 5))) * 100
+    top_k = int(cases[0].get("top_k", 5)) if cases else 5
+    noise_rate = total_noise / (total * top_k) * 100
     total_pollution = sum(int(result["pollution_count"]) for result in results)
     avg_latency = sum(result["latency_ms"] for result in results) / total
-    total_embedding_prompt_tokens = sum(
-        int(result["embedding_prompt_tokens"]) for result in results
-    )
-    total_rerank_prompt_tokens = sum(
-        int(result["rerank_prompt_tokens"]) for result in results
+    strict_cases = sum(1 for result in results if result.get("gold_mode") == "strict")
+    return {
+        "cases": total,
+        "destinations": sorted(_collect_case_destinations(cases)),
+        "strict_gold_cases": strict_cases,
+        "top1_hits": top1_hits,
+        "topk_hits": topk_hits,
+        "top1_title_hit_rate": top1_hits / total,
+        "topk_title_hit_rate": topk_hits / total,
+        "legacy_top1_keyword_hit_rate": legacy_top1_hits / total,
+        "required_keyword_coverage": f"{total_required_hits}/{total_required_keywords}",
+        "mrr": mrr,
+        "noise_count_total": total_noise,
+        "noise_rate": noise_rate,
+        "cross_destination_pollution": total_pollution,
+        "avg_latency_ms": avg_latency,
+        "embedding_prompt_tokens_total": sum(
+            int(result["embedding_prompt_tokens"]) for result in results
+        ),
+        "rerank_prompt_tokens_total": sum(
+            int(result["rerank_prompt_tokens"]) for result in results
+        ),
+    }
+
+
+def run_rag_retrieval_eval(cases_path: Path | None = None) -> dict[str, Any]:
+    """供评测中台调用：返回 summary + results，不打印。"""
+    path = cases_path or DEFAULT_CASES_PATH
+    cases = _load_cases(path)
+    known_destinations = _collect_case_destinations(cases)
+    results = [_evaluate_case(case, known_destinations) for case in cases]
+    summary = summarize_rag_results(cases, results)
+    return {"summary": summary, "results": results}
+
+
+def main() -> int:
+    args = build_parser().parse_args()
+    payload = run_rag_retrieval_eval(args.cases)
+    results = payload["results"]
+    summary = payload["summary"]
+
+    from app.eval_hub.archive import archive_report
+    from app.eval_hub.paths import RAG_RETRIEVAL_REPORT
+
+    envelope = archive_report(
+        {
+            "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "summary": summary,
+            "results": results,
+            "passed": True,
+        },
+        report_kind="rag_retrieval",
+        profile="quality",
+        last_path=RAG_RETRIEVAL_REPORT,
     )
 
+    for result in results:
+        _print_case_result(result)
+
+    total = int(summary["cases"])
+    top1_hits = int(summary["top1_hits"])
+    topk_hits = int(summary["topk_hits"])
     print("=== Summary ===")
     print(f"cases: {total}")
-    print(f"destinations: {'、'.join(sorted(known_destinations))}")
-    print(f"top1_title_hit_rate: {top1_hits}/{total} ({top1_hits/total*100:.1f}%)")
-    print(f"topk_title_hit_rate: {topk_hits}/{total} ({topk_hits/total*100:.1f}%)")
-    print(f"required_keyword_coverage: {total_required_hits}/{total_required_keywords}")
-    print(f"MRR: {mrr:.3f}")
-    print(f"noise_count_total: {total_noise}")
-    print(f"noise_rate: {noise_rate:.1f}%")
-    print(f"cross_destination_pollution: {total_pollution}")
-    print(f"avg_latency_ms: {avg_latency:.1f}")
-    print(f"embedding_prompt_tokens_total: {total_embedding_prompt_tokens}")
-    print(f"rerank_prompt_tokens_total: {total_rerank_prompt_tokens}")
+    print(f"destinations: {'、'.join(summary['destinations'])}")
+    print(f"strict_gold_cases: {summary.get('strict_gold_cases', 0)}")
+    print(f"top1_title_hit_rate: {top1_hits}/{total} ({summary['top1_title_hit_rate']*100:.1f}%)")
+    print(f"topk_title_hit_rate: {topk_hits}/{total} ({summary['topk_title_hit_rate']*100:.1f}%)")
+    print(
+        "legacy_top1_keyword_hit_rate: "
+        f"{summary['legacy_top1_keyword_hit_rate']*100:.1f}%"
+    )
+    print(f"required_keyword_coverage: {summary['required_keyword_coverage']}")
+    print(f"MRR: {summary['mrr']:.3f}")
+    print(f"noise_count_total: {summary['noise_count_total']}")
+    print(f"noise_rate: {summary['noise_rate']:.1f}%")
+    print(f"cross_destination_pollution: {summary['cross_destination_pollution']}")
+    print(f"avg_latency_ms: {summary['avg_latency_ms']:.1f}")
+    print(f"embedding_prompt_tokens_total: {summary['embedding_prompt_tokens_total']}")
+    print(f"rerank_prompt_tokens_total: {summary['rerank_prompt_tokens_total']}")
+    knowledge = envelope.get("knowledge_version") or {}
+    print(f"knowledge_version: {knowledge.get('version_id')}")
+    print(f"git_sha: {envelope.get('git_sha')}")
+    print(f"archive: {envelope.get('archive_path')}")
     return 0
 
 

@@ -14,6 +14,8 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from app.config import (
+    EMBEDDING_API_KEY,
+    EMBEDDING_BASE_URL,
     EMBEDDING_MODEL,
     LLM_API_KEY,
     LLM_BASE_URL,
@@ -44,7 +46,7 @@ def response_error(response: httpx.Response) -> str:
     message = error.get("message", "未知错误")
     detail = f"code={code}, message={message}" if code else f"message={message}"
     if code == "Arrearage":
-        detail += "。账号存在欠费或余额不足，请先在阿里云费用与成本中结清或充值。"
+        detail += "。账号存在欠费或余额不足，请先在对应云平台费用中心结清或充值。"
     elif response.status_code in (401, 403):
         detail += "。请检查 API Key、账号状态，以及对应模型是否已开通。"
     elif response.status_code == 404:
@@ -118,21 +120,26 @@ def main() -> int:
         print("未检测到 LLM_API_KEY，请先在 backend/.env 中配置 API Key。")
         return 1
 
-    endpoint_base = (LLM_BASE_URL or "https://api.openai.com/v1").rstrip("/")
-    headers = {"Authorization": f"Bearer {LLM_API_KEY}", "Content-Type": "application/json"}
+    llm_endpoint = (LLM_BASE_URL or "https://api.openai.com/v1").rstrip("/")
+    llm_headers = {"Authorization": f"Bearer {LLM_API_KEY}", "Content-Type": "application/json"}
+
+    emb_endpoint = (EMBEDDING_BASE_URL or "https://api.openai.com/v1").rstrip("/")
+    emb_headers = {"Authorization": f"Bearer {EMBEDDING_API_KEY}", "Content-Type": "application/json"}
 
     print("=== 模型连通性测试 ===")
-    print(f"Base URL: {endpoint_base}")
-    print(f"API Key: {mask_api_key(LLM_API_KEY)}")
+    print(f"[LLM] Base URL: {llm_endpoint}")
+    print(f"[LLM] API Key: {mask_api_key(LLM_API_KEY)}")
+    print(f"[Embedding] Base URL: {emb_endpoint}")
+    print(f"[Embedding] API Key: {mask_api_key(EMBEDDING_API_KEY)}")
     print(f"Timeout: {LLM_TIMEOUT_SECONDS}s")
     print()
 
     results: list[bool] = []
     with httpx.Client(timeout=LLM_TIMEOUT_SECONDS) as client:
         if not args.skip_llm:
-            results.append(test_llm(client, endpoint_base, headers))
+            results.append(test_llm(client, llm_endpoint, llm_headers))
         if not args.skip_embedding:
-            results.append(test_embedding(client, endpoint_base, headers))
+            results.append(test_embedding(client, emb_endpoint, emb_headers))
 
     print()
     if all(results):

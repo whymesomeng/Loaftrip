@@ -16,6 +16,8 @@ from app.models.schemas import (
 def init_db() -> None:
     """初始化数据库表结构。"""
     from app.config import Base
+    # 显式导入模型，确保 create_all 能建齐所有表（含 agent_sessions）
+    from app.models import db_models as _db_models  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
 

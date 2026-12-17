@@ -83,13 +83,23 @@ def _destination_rules(destination: str | None) -> list[dict[str, list[str]]]:
     return rules
 
 
-def _extract_note_keywords(special_notes: str | None, destination: str | None = None) -> list[str]:
-    """根据版本化规则，从用户备注中提炼适合检索的关键词。"""
-    if not special_notes:
+def _extract_note_keywords(
+    special_notes: str | None,
+    destination: str | None = None,
+    preferences: list[str] | None = None,
+    pace: str | None = None,
+) -> list[str]:
+    """根据版本化规则，从偏好+备注中提炼适合检索的关键词。"""
+    blob_parts = [*(preferences or [])]
+    if pace:
+        blob_parts.append(pace)
+    if special_notes:
+        blob_parts.append(special_notes)
+    note = " ".join(part.strip() for part in blob_parts if part and part.strip())
+    if not note:
         return []
 
     keywords: list[str] = []
-    note = special_notes.strip()
     for rule in _destination_rules(destination):
         if any(trigger in note for trigger in rule["triggers"]):
             for value in rule["keywords"]:
@@ -98,33 +108,27 @@ def _extract_note_keywords(special_notes: str | None, destination: str | None = 
     return keywords
 
 
-def _build_chat_llm():
-    """创建 ChatOpenAI 实例，用于 Query Rewrite。"""
-    if not LLM_API_KEY:
-        return None
-    try:
-        from langchain_openai import ChatOpenAI
-    except ImportError:
-        return None
-    return ChatOpenAI(
-        model=LLM_MODEL,
-        temperature=0.2,
-        api_key=LLM_API_KEY,
-        base_url=LLM_BASE_URL or None,
-        timeout=LLM_TIMEOUT_SECONDS,
-        max_retries=LLM_MAX_RETRIES,
-    )
+def _extract_chat_usage(payload: dict) -> dict[str, int]:
+    """从 chat/completions 响应里读取官方 usage。"""
+    usage = payload.get("usage") or {}
+    return {
+        "prompt_tokens": int(usage.get("prompt_tokens") or 0),
+        "completion_tokens": int(usage.get("completion_tokens") or 0),
+    }
 
 
-def _extract_token_usage(response) -> dict[str, int]:
-    """从 LangChain AIMessage 中提取 token 使用量。"""
-    usage = {"prompt_tokens": 0, "completion_tokens": 0}
-    metadata = getattr(response, "response_metadata", None) or {}
-    token_usage = metadata.get("token_usage", {})
-    if token_usage:
-        usage["prompt_tokens"] = token_usage.get("prompt_tokens", 0)
-        usage["completion_tokens"] = token_usage.get("completion_tokens", 0)
-    return usage
+def _message_text(content: object) -> str:
+    if isinstance(content, str):
+        return content.strip()
+    if isinstance(content, list):
+        parts: list[str] = []
+        for item in content:
+            if isinstance(item, dict):
+                parts.append(str(item.get("text") or ""))
+            else:
+                parts.append(str(item))
+        return "".join(parts).strip()
+    return str(content or "").strip()
 
 
 def llm_rewrite_query(
@@ -133,10 +137,13 @@ def llm_rewrite_query(
     pace: str | None = None,
     special_notes: str | None = None,
 ) -> tuple[str | None, dict[str, int]]:
-    """用 LLM 把用户旅行需求改写成适合向量检索的 query。返回 (query, token_usage)。"""
+    """用 LLM 把用户旅行需求改写成适合向量检索的 query。返回 (query, token_usage)。
+
+    不依赖 langchain_openai：直接打 OpenAI 兼容 chat/completions，
+    避免环境缺包时 rewrite 静默降级成短规则 query。
+    """
     empty_usage = {"prompt_tokens": 0, "completion_tokens": 0}
-    llm = _build_chat_llm()
-    if llm is None:
+    if not LLM_API_KEY or not LLM_BASE_URL:
         return None, empty_usage
 
     system_prompt = (
@@ -145,8 +152,10 @@ def llm_rewrite_query(
         "输出要求："
         "1. 只输出检索关键词，用空格分隔"
         "2. 不要输出解释、标点或任何多余文字"
-        "3. 关键词要具体，优先包含景点名称、活动类型、场景特征"
+        "3. 关键词要具体，优先包含景点名称、活动类型、行程玩法、场景特征"
         "4. 包含目的地城市名"
+        "5. 若用户提到住宿，用海景房/度假酒店等场景词即可，不要把检索重心写成酒店档位与报价"
+        "6. 文化/古镇类需求优先输出古城、寺庙、古镇等具体地标名"
     )
 
     parts = [f"目的地：{destination}"]
@@ -158,23 +167,51 @@ def llm_rewrite_query(
         parts.append(f"备注：{special_notes}")
     human_prompt = "\n".join(parts)
 
+    endpoint = f"{LLM_BASE_URL.rstrip('/')}/chat/completions"
+    payload = {
+        "model": LLM_MODEL,
+        "temperature": 0.2,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": human_prompt},
+        ],
+    }
+    headers = {
+        "Authorization": f"Bearer {LLM_API_KEY}",
+        "Content-Type": "application/json",
+    }
+    timeout = min(120, LLM_TIMEOUT_SECONDS or 60)
+    attempts = max(1, int(LLM_MAX_RETRIES or 1) + 1)
+
     try:
-        response = llm.invoke([
-            ("system", system_prompt),
-            ("human", human_prompt),
-        ])
-        token_usage = _extract_token_usage(response)
-        raw_text = getattr(response, "content", "")
-        if isinstance(raw_text, list):
-            raw_text = "".join(
-                item.get("text", "") if isinstance(item, dict) else str(item)
-                for item in raw_text
-            )
-        query = raw_text.strip()
+        import httpx
+
+        last_error: Exception | None = None
+        for _ in range(attempts):
+            try:
+                with httpx.Client(timeout=timeout) as client:
+                    response = client.post(endpoint, headers=headers, json=payload)
+                    response.raise_for_status()
+                    data = response.json()
+                break
+            except Exception as exc:  # noqa: BLE001 — 重试后统一降级
+                last_error = exc
+                data = None
+        else:
+            raise last_error or RuntimeError("llm rewrite failed")
+
+        choices = data.get("choices") or []
+        message = (choices[0].get("message") or {}) if choices else {}
+        query = _message_text(message.get("content"))
+        token_usage = _extract_chat_usage(data)
         if query:
             logger.info("llm_rewrite_query: input=%s -> output=%s", human_prompt, query)
             return query, token_usage
-    except Exception:
+    except Exception as exc:
+        print(
+            "[rag_tool] llm_rewrite_query failed: "
+            f"{type(exc).__name__}: {exc}; falling back to rule-based rewrite"
+        )
         logger.warning("llm_rewrite_query failed, falling back to rule-based", exc_info=True)
 
     return None, empty_usage
@@ -186,7 +223,9 @@ def _rule_based_query(
     pace: str | None = None,
     special_notes: str | None = None,
 ) -> str:
-    """规则级 Query Rewrite，作为 LLM Rewrite 的 fallback。"""
+    """规则级 Query Rewrite：目的地 + 用户词 + 备注规则词 + 共用意图补充词。"""
+    from app.services.travel_intent import resolve_travel_intent
+
     parts: list[str] = [destination]
 
     if preferences:
@@ -196,13 +235,44 @@ def _rule_based_query(
     if pace:
         _append_unique(parts, pace)
 
-    for keyword in _extract_note_keywords(special_notes, destination=destination):
+    for keyword in _extract_note_keywords(
+        special_notes,
+        destination=destination,
+        preferences=preferences,
+        pace=pace,
+    ):
         _append_unique(parts, keyword)
 
-    for stable_term in ["景点", "行程", "攻略", "推荐", "餐饮", "住宿"]:
-        _append_unique(parts, stable_term)
+    intent = resolve_travel_intent(
+        preferences=preferences,
+        pace=pace,
+        special_notes=special_notes,
+    )
+    for term in intent.rag_boost:
+        _append_unique(parts, term)
 
+    logger.info(
+        "rule_based_query intents=%s query=%s",
+        list(intent.intent_ids),
+        " ".join(parts),
+    )
     return " ".join(part for part in parts if part).strip()
+
+
+def _merge_rule_anchors_into_query(llm_query: str, rule_query: str, *, max_extra: int = 8) -> str:
+    """把规则锚点补进 LLM query，避免改写漏掉崇圣寺/黄龙溪等金标地标。"""
+    parts = [part for part in llm_query.split() if part]
+    existing = set(parts)
+    extra_added = 0
+    for term in rule_query.split():
+        if not term or term in existing:
+            continue
+        parts.append(term)
+        existing.add(term)
+        extra_added += 1
+        if extra_added >= max_extra:
+            break
+    return " ".join(parts)
 
 
 def build_destination_query(
@@ -212,6 +282,12 @@ def build_destination_query(
     special_notes: str | None = None,
 ) -> tuple[str, dict[str, int]]:
     """把目的地、偏好、节奏和备注改写成更贴近检索场景的 query。返回 (query, token_usage)。"""
+    rule_query = _rule_based_query(
+        destination=destination,
+        preferences=preferences,
+        pace=pace,
+        special_notes=special_notes,
+    )
     llm_query, token_usage = llm_rewrite_query(
         destination=destination,
         preferences=preferences,
@@ -219,15 +295,12 @@ def build_destination_query(
         special_notes=special_notes,
     )
     if llm_query:
-        return llm_query, token_usage
+        merged = _merge_rule_anchors_into_query(llm_query, rule_query)
+        logger.info("build_destination_query: llm+rule merged query=%s", merged)
+        return merged, token_usage
 
     logger.info("build_destination_query: LLM rewrite unavailable, using rule-based")
-    return _rule_based_query(
-        destination=destination,
-        preferences=preferences,
-        pace=pace,
-        special_notes=special_notes,
-    ), {"prompt_tokens": 0, "completion_tokens": 0}
+    return rule_query, {"prompt_tokens": 0, "completion_tokens": 0}
 
 
 def _build_destination_query(

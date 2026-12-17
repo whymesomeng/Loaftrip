@@ -8,6 +8,8 @@ export interface TripRequestPayload {
   pace?: string | null;
   dietary_preferences: string[];
   hotel_level?: string | null;
+  intercity_mode?: string | null;
+  local_transport?: string | null;
   special_notes?: string | null;
 }
 
@@ -87,6 +89,17 @@ export interface BudgetBreakdown {
   total: number;
 }
 
+export interface TokenUsage {
+  rewrite_prompt_tokens?: number;
+  rewrite_completion_tokens?: number;
+  embedding_prompt_tokens?: number;
+  embedding_completion_tokens?: number;
+  planner_prompt_tokens?: number;
+  planner_completion_tokens?: number;
+  rerank_prompt_tokens?: number;
+  rerank_completion_tokens?: number;
+}
+
 export interface Itinerary {
   trip_id: string;
   destination: string;
@@ -96,7 +109,86 @@ export interface Itinerary {
   budget_breakdown: BudgetBreakdown;
   tips: string[];
   source_notes: string[];
+  token_usage?: TokenUsage | null;
+  session_id?: string | null;
 }
+
+export type AgentEventType =
+  | "session_start"
+  | "turn_start"
+  | "turn_end"
+  | "tool_execution_start"
+  | "tool_execution_end"
+  | "submit_rejected"
+  | "submit_accepted"
+  | "enrich_progress"
+  | "tool_confirm_required"
+  | "tool_denied"
+  | "steer_received"
+  | "context_compacted"
+  | "phase_start"
+  | "phase_end"
+  | "verify_retry"
+  | "session_end"
+  | "error";
+
+export interface AgentEvent {
+  type: AgentEventType;
+  timestamp: number;
+  iteration?: number | null;
+  tool_name?: string | null;
+  tool_call_id?: string | null;
+  args_summary?: string | null;
+  result_summary?: string | null;
+  ok?: boolean | null;
+  latency_ms?: number | null;
+  reason?: string | null;
+  data?: Record<string, unknown>;
+}
+
+export interface AgentSessionResponse {
+  session_id: string;
+  kind: string;
+  status: "running" | "completed" | "failed" | "cancelled";
+  destination?: string | null;
+  trip_id?: string | null;
+  request: Record<string, unknown>;
+  events: AgentEvent[];
+  token_usage?: Record<string, unknown> | null;
+  iterations: number;
+  error_message?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export type StreamChannelMessage =
+  | {
+      channel: "meta";
+      session_id: string;
+      kind: string;
+      destination: string;
+    }
+  | {
+      channel: "agent_event";
+      session_id: string;
+      event: AgentEvent;
+    }
+  | {
+      channel: "itinerary";
+      session_id: string;
+      itinerary: Itinerary;
+    }
+  | {
+      channel: "error";
+      session_id?: string;
+      code: string;
+      message: string;
+      detail?: unknown;
+    }
+  | {
+      channel: "done";
+      session_id?: string;
+    };
 
 export interface TripSaveResponse {
   message: string;

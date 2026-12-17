@@ -1,7 +1,12 @@
 from __future__ import annotations
 
 from datetime import date as DateType, datetime
+from enum import Enum
+from typing import Any
+
 from pydantic import BaseModel, Field
+
+from app.agents.events import AgentEvent
 
 
 class TripRequest(BaseModel):
@@ -19,6 +24,14 @@ class TripRequest(BaseModel):
         description="饮食偏好或忌口",
     )
     hotel_level: str | None = Field(default=None, description="酒店档次偏好")
+    intercity_mode: str | None = Field(
+        default=None,
+        description="城际出行方式：高铁 / 飞机 / 自驾 / 未定",
+    )
+    local_transport: str | None = Field(
+        default=None,
+        description="市内交通偏好：公共交通优先 / 打车 / 自驾 / 步行+公交",
+    )
     special_notes: str | None = Field(default=None, description="额外要求")
 
 
@@ -173,6 +186,49 @@ class Itinerary(BaseModel):
         description="RAG 或规则生成产生的补充说明",
     )
     token_usage: TokenUsage | None = Field(default=None, description="LLM token 消耗统计")
+    session_id: str | None = Field(
+        default=None,
+        description="关联的 agent session ID，用于查询工具调用事件时间线",
+    )
+
+
+class AgentSessionStatus(str, Enum):
+    """Agent session 状态。"""
+
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class AgentSessionResponse(BaseModel):
+    """查询 agent session 时返回的响应体。"""
+
+    session_id: str = Field(..., description="会话 ID")
+    kind: str = Field(..., description="会话类型，如 curated_planner / dynamic_planner")
+    status: AgentSessionStatus = Field(..., description="会话状态")
+    destination: str | None = Field(default=None, description="目的地")
+    trip_id: str | None = Field(default=None, description="关联行程 ID")
+    request: dict[str, Any] = Field(default_factory=dict, description="原始请求快照")
+    events: list[AgentEvent] = Field(default_factory=list, description="事件时间线")
+    token_usage: dict[str, Any] | None = Field(default=None, description="token 用量快照")
+    iterations: int = Field(default=0, ge=0, description="agent 迭代轮次")
+    error_message: str | None = Field(default=None, description="失败原因")
+    created_at: datetime | None = Field(default=None, description="创建时间")
+    updated_at: datetime | None = Field(default=None, description="更新时间")
+
+
+class AgentSteerRequest(BaseModel):
+    """中途纠偏请求（M2）。"""
+
+    message: str = Field(..., min_length=1, description="纠偏指令，例如：预算改为 2000")
+
+
+class AgentToolConfirmRequest(BaseModel):
+    """工具 HITL 确认请求（M2）。"""
+
+    tool_call_id: str = Field(..., min_length=1, description="待确认的 tool_call_id")
+    approved: bool = Field(..., description="是否允许执行该工具")
 
 
 class TripDetailResponse(BaseModel):

@@ -39,6 +39,10 @@ def build_place(
 def test_collect_city_candidate_pool_queries_three_strict_categories(monkeypatch) -> None:
     """候选池应按行政区严格查询景点、餐饮和住宿三类 POI。"""
     captured_calls: list[dict[str, object]] = []
+    monkeypatch.setattr(candidate_service, "PLANNER_INTENT_EXPAND_MAX_KEYWORDS", 0, raising=False)
+    import app.config as app_config
+
+    monkeypatch.setattr(app_config, "PLANNER_INTENT_EXPAND_MAX_KEYWORDS", 0)
 
     def fake_search_places(**kwargs):
         captured_calls.append(kwargs)
@@ -56,7 +60,7 @@ def test_collect_city_candidate_pool_queries_three_strict_categories(monkeypatch
         },
     )
 
-    assert captured_calls == [
+    expected_calls = [
         {
             "keyword": "景点",
             "city": "310000",
@@ -79,6 +83,9 @@ def test_collect_city_candidate_pool_queries_three_strict_categories(monkeypatch
             "city_limit": True,
         },
     ]
+    assert sorted(captured_calls, key=lambda item: str(item["keyword"])) == sorted(
+        expected_calls, key=lambda item: str(item["keyword"])
+    )
     assert pool.meets_minimum is True
 
 
@@ -180,6 +187,96 @@ def test_candidate_pool_accepts_district_pois_by_adcode(monkeypatch) -> None:
             for candidate in pool.candidates_for(category)
         ] == ["dunhuang-1"]
     assert pool.meets_minimum is True
+
+
+def test_resolve_rejects_residential_and_unrelated_names(monkeypatch) -> None:
+    """resolve 应丢掉住宅类错配和名称无关结果。"""
+    from app.services.place_candidate_service import CityCandidatePool, PlaceCandidate
+
+    pool = CityCandidatePool(city="重庆", adcode="500000")
+    calls: list[dict[str, object]] = []
+
+    def fake_search_places(**kwargs):
+        calls.append(kwargs)
+        keyword = str(kwargs["keyword"])
+        if "解放碑" in keyword:
+            return [
+                {
+                    "poi_id": "bad-home",
+                    "name": "解放碑181",
+                    "address": "渝中区",
+                    "cityname": "重庆市",
+                    "adname": "渝中区",
+                    "adcode": "500103",
+                    "type": "商务住宅;住宅区;住宅小区|风景名胜;风景名胜相关;旅游景点",
+                    "latitude": 29.55,
+                    "longitude": 106.57,
+                    "image_url": None,
+                },
+                {
+                    "poi_id": "good-street",
+                    "name": "解放碑步行街",
+                    "address": "渝中区民权路",
+                    "cityname": "重庆市",
+                    "adname": "渝中区",
+                    "adcode": "500103",
+                    "type": "风景名胜;风景名胜相关;旅游景点",
+                    "latitude": 29.556,
+                    "longitude": 106.577,
+                    "image_url": None,
+                },
+            ]
+        return [
+            {
+                "poi_id": "wrong-ciqikou",
+                "name": "磁器口古镇",
+                "address": "沙坪坝区",
+                "cityname": "重庆市",
+                "adname": "沙坪坝区",
+                "adcode": "500106",
+                "type": "风景名胜;风景名胜;国家级景点",
+                "latitude": 29.58,
+                "longitude": 106.45,
+                "image_url": None,
+            },
+            {
+                "poi_id": "good-museum",
+                "name": "重庆中国三峡博物馆",
+                "address": "渝中区人民路236号",
+                "cityname": "重庆市",
+                "adname": "渝中区",
+                "adcode": "500103",
+                "type": "科教文化服务;博物馆;博物馆",
+                "latitude": 29.56,
+                "longitude": 106.55,
+                "image_url": None,
+            },
+        ]
+
+    monkeypatch.setattr(candidate_service, "search_places", fake_search_places)
+
+    street = candidate_service.resolve_place_into_pool(
+        pool=pool,
+        place_name="解放碑步行街",
+        category=PlaceCandidateCategory.SPOT,
+    )
+    museum = candidate_service.resolve_place_into_pool(
+        pool=pool,
+        place_name="三峡博物馆",
+        category=PlaceCandidateCategory.SPOT,
+    )
+
+    assert street is not None
+    assert street.poi_id == "good-street"
+    assert museum is not None
+    assert museum.poi_id == "good-museum"
+    assert isinstance(street, PlaceCandidate)
+
+
+def test_name_relevance_score_filters_drift() -> None:
+    assert candidate_service._name_relevance_score("三峡博物馆", "重庆中国三峡博物馆") >= 80
+    assert candidate_service._name_relevance_score("三峡博物馆", "磁器口古镇") < 40
+    assert candidate_service._name_relevance_score("解放碑步行街", "解放碑181") >= 40
 
 
 def test_map_search_places_sends_types_and_city_limit(monkeypatch) -> None:

@@ -6,6 +6,10 @@
     "pace": "轻松",
     "special_notes": "不想太早起床，希望安排一个适合看日落的地点。",
     "top_k": 5,
+    "expected_titles": [
+      "2.5 大理180度海景网红打卡地",
+      "5. 经典三日行程参考"
+    ],
     "expected_title_keywords": ["行程", "大理古城", "崇圣寺", "洱海"],
     "required_content_keywords": ["日落", "洱海", "大理180度海景网红打卡地"],
     "noise_title_keywords": ["文档开头"]
@@ -28,6 +32,12 @@
     "pace": "适中",
     "special_notes": "希望了解当地特色餐饮和大概花费。",
     "top_k": 5,
+    "expected_titles": [
+      "经济实惠（人均 30 元以下）",
+      "中档特色（人均 50-150 元）",
+      "高端体验（人均 200 元以上）",
+      "3. 特色餐饮与预算参考"
+    ],
     "expected_title_keywords": ["经济实惠", "中档特色", "高端体验", "人均"],
     "required_content_keywords": ["野生菌火锅", "酸萝卜乌江鱼", "人均预算"],
     "noise_title_keywords": ["文档开头"]

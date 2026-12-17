@@ -8,6 +8,7 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from app.rag import vector_db  # noqa: E402
+from app.rag.bm25 import BM25Index, reciprocal_rank_fusion, tokenize  # noqa: E402
 from scripts import evaluate_rag_retrieval as evaluator  # noqa: E402
 
 
@@ -22,19 +23,64 @@ def test_loaded_guide_chunks_have_known_destinations() -> None:
     assert all(chunk["destination"] for chunk in chunks)
 
 
-def test_keyword_fallback_filters_chunks_by_destination(monkeypatch) -> None:
-    """Chroma 不可用时，关键词 fallback 仍不能召回其他目的地的 Chunk。"""
+def test_bm25_fallback_filters_chunks_by_destination(monkeypatch) -> None:
+    """Chroma 不可用时，BM25 fallback 仍不能召回其他目的地的 Chunk。"""
     chunks = [
-        {"title": "故宫", "text": "历史建筑", "source": "beijing_guide.md", "destination": "北京"},
-        {"title": "大理古城", "text": "历史建筑", "source": "dali_guide.md", "destination": "大理"},
+        {
+            "id": "bj-1",
+            "title": "故宫",
+            "text": "历史建筑",
+            "source": "beijing_guide.md",
+            "destination": "北京",
+        },
+        {
+            "id": "dl-1",
+            "title": "大理古城",
+            "text": "历史建筑",
+            "source": "dali_guide.md",
+            "destination": "大理",
+        },
     ]
     monkeypatch.setattr(vector_db, "load_guide_chunks", lambda: chunks)
+    vector_db.reset_bm25_index()
+
+    results = vector_db._search_guide_chunks_by_bm25(
+        query="历史 建筑", top_k=3, destination="北京"
+    )
+
+    assert len(results) == 1
+    assert results[0]["destination"] == "北京"
+    assert results[0]["title"] == "故宫"
+
+
+def test_keyword_fallback_filters_chunks_by_destination(monkeypatch) -> None:
+    """兼容旧入口：关键词 fallback 名称现指向 BM25。"""
+    chunks = [
+        {
+            "id": "bj-1",
+            "title": "故宫",
+            "text": "历史建筑",
+            "source": "beijing_guide.md",
+            "destination": "北京",
+        },
+        {
+            "id": "dl-1",
+            "title": "大理古城",
+            "text": "历史建筑",
+            "source": "dali_guide.md",
+            "destination": "大理",
+        },
+    ]
+    monkeypatch.setattr(vector_db, "load_guide_chunks", lambda: chunks)
+    vector_db.reset_bm25_index()
 
     results = vector_db._search_guide_chunks_by_keywords(
         query="历史 建筑", top_k=3, destination="北京"
     )
 
-    assert results == [chunks[0]]
+    assert results == [chunks[0]] or (
+        len(results) == 1 and results[0]["title"] == "故宫"
+    )
 
 
 def test_chroma_search_filters_by_destination_metadata(monkeypatch) -> None:
@@ -48,6 +94,7 @@ def test_chroma_search_filters_by_destination_metadata(monkeypatch) -> None:
         def query(self, **kwargs):
             captured.update(kwargs)
             return {
+                "ids": [["beijing_guide.md_abc"]],
                 "documents": [["# 故宫\n明清皇家宫殿建筑群。"]],
                 "metadatas": [[
                     {
@@ -73,6 +120,110 @@ def test_chroma_search_filters_by_destination_metadata(monkeypatch) -> None:
 
     assert captured["where"] == {"destination": "北京"}
     assert results[0]["destination"] == "北京"
+    assert results[0]["id"] == "beijing_guide.md_abc"
+    assert results[0]["recall_channel"] == "dense"
+
+
+def test_hybrid_search_fuses_dense_and_sparse(monkeypatch) -> None:
+    """开启 Hybrid 时应对稠密与稀疏结果做 RRF 融合。"""
+    dense = [
+        {
+            "id": "a",
+            "title": "语义命中",
+            "text": "洱海日落",
+            "source": "dali.md",
+            "destination": "大理",
+            "recall_channel": "dense",
+        },
+        {
+            "id": "b",
+            "title": "次优语义",
+            "text": "苍山徒步",
+            "source": "dali.md",
+            "destination": "大理",
+            "recall_channel": "dense",
+        },
+    ]
+    sparse = [
+        {
+            "id": "b",
+            "title": "次优语义",
+            "text": "苍山徒步",
+            "source": "dali.md",
+            "destination": "大理",
+        },
+        {
+            "id": "c",
+            "title": "关键词命中",
+            "text": "双廊拍照",
+            "source": "dali.md",
+            "destination": "大理",
+        },
+    ]
+    monkeypatch.setattr(vector_db, "HYBRID_SEARCH_ENABLED", True)
+    monkeypatch.setattr(
+        vector_db,
+        "_search_guide_chunks_by_chroma",
+        lambda **_: (dense, {"prompt_tokens": 1, "completion_tokens": 0}),
+    )
+    monkeypatch.setattr(
+        vector_db,
+        "_search_guide_chunks_by_bm25",
+        lambda **_: sparse,
+    )
+
+    results, usage = vector_db.search_guide_chunks_with_usage(
+        query="大理 拍照", top_k=2, destination="大理"
+    )
+
+    assert usage["prompt_tokens"] == 1
+    assert len(results) == 2
+    assert all(chunk.get("recall_channel") == "hybrid" for chunk in results)
+    # b 同时出现在 dense/sparse，RRF 应更靠前
+    assert results[0]["id"] == "b"
+
+
+def test_tokenize_keeps_chinese_bigrams_and_latin_words() -> None:
+    tokens = tokenize("大理古城 Erhai Lake")
+    assert "大理" in tokens
+    assert "古城" in tokens
+    assert "erhai" in tokens
+    assert "lake" in tokens
+
+
+def test_reciprocal_rank_fusion_prefers_overlap() -> None:
+    fused = reciprocal_rank_fusion(
+        [["a", "b"], ["b", "c"]],
+        weights=[1.0, 1.0],
+        k=60,
+    )
+    assert fused[0][0] == "b"
+
+
+def test_bm25_index_ranks_exact_title_higher() -> None:
+    chunks = [
+        {
+            "id": "1",
+            "title": "洱海日落",
+            "text": "傍晚看日落拍照",
+            "source": "a.md",
+            "destination": "大理",
+        },
+        {
+            "id": "2",
+            "title": "餐饮预算",
+            "text": "人均消费参考",
+            "source": "a.md",
+            "destination": "大理",
+        },
+    ]
+    index = BM25Index.build(
+        chunks,
+        text_fn=lambda c: f"{c['title']}\n{c['text']}",
+        id_fn=lambda c: c["id"],
+    )
+    ranked = index.search("洱海 日落", top_k=2, destination="大理")
+    assert ranked[0][1]["id"] == "1"
 
 
 def test_evaluation_counts_metadata_mismatch_as_cross_destination_pollution(monkeypatch) -> None:

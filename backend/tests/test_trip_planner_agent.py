@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 import sys
 from types import ModuleType
 
@@ -161,11 +162,54 @@ def test_collect_trip_context_calls_rag_tool_with_expected_arguments(monkeypatch
     }
 
 
+class FakeAgentLoop:
+    """把 AgentLoop 替成可控桩，便于测 planner 编排与事件透传。"""
+
+    last_kwargs = None
+    last_run_kwargs = None
+    result_dict = None
+    usage = {"prompt_tokens": 100, "completion_tokens": 50}
+    run_history: list = []
+
+    def __init__(self, **kwargs):
+        FakeAgentLoop.last_kwargs = kwargs
+
+    def run(self, **kwargs):
+        FakeAgentLoop.last_run_kwargs = kwargs
+        FakeAgentLoop.run_history.append(dict(kwargs))
+        on_event = FakeAgentLoop.last_kwargs.get("on_event")
+        if on_event is not None:
+            from app.agents.events import AgentEvent, AgentEventType
+
+            on_event(AgentEvent(type=AgentEventType.TURN_START, iteration=1))
+
+        submit = kwargs.get("submit_tool_name")
+        # M3 多阶段：按 submit 工具返回对应 payload
+        if submit == "submit_research_brief":
+            return {
+                "findings_summary": "mock research",
+                "place_hints": [{"name": "外滩", "category": "spot"}],
+                "notes": "ok",
+            }, dict(FakeAgentLoop.usage)
+        if submit == "submit_verify_result":
+            return {
+                "passed": True,
+                "issues": [],
+                "feedback_for_plan": "",
+            }, dict(FakeAgentLoop.usage)
+        return FakeAgentLoop.result_dict, dict(FakeAgentLoop.usage)
+
+
+def _patch_agent_loop(monkeypatch, fake=FakeAgentLoop) -> None:
+    monkeypatch.setattr("app.agents.agent_loop.AgentLoop", fake)
+    monkeypatch.setattr("app.agents.phases.AgentLoop", fake)
+
+
 def test_generate_planner_draft_returns_none_when_api_key_is_missing(monkeypatch) -> None:
     """测试没有配置 LLM_API_KEY 时会直接返回 None。"""
     monkeypatch.setattr(trip_planner_agent, "LLM_API_KEY", "")
 
-    result, usage = trip_planner_agent.generate_planner_draft(
+    result, usage, contexts = trip_planner_agent.generate_planner_draft(
         request=build_trip_request(),
         rag_contexts=["大理古城适合慢游。"],
         day_count=3,
@@ -173,48 +217,42 @@ def test_generate_planner_draft_returns_none_when_api_key_is_missing(monkeypatch
 
     assert result is None
     assert usage == {"prompt_tokens": 0, "completion_tokens": 0}
+    assert contexts == ["大理古城适合慢游。"]
 
 
-def test_generate_planner_draft_returns_structured_result_with_mock_llm(monkeypatch) -> None:
-    """测试 agent 能调用结构化 LLM 并返回 PlannerDraft。"""
+def test_generate_planner_draft_returns_structured_result_with_mock_agent(monkeypatch) -> None:
+    """测试 ReAct agent loop 提交结果后能解析为 PlannerDraft。"""
     monkeypatch.setattr(trip_planner_agent, "LLM_API_KEY", "test-key")
-    monkeypatch.setattr(trip_planner_agent, "LLM_MODEL", "fake-model")
-    monkeypatch.setattr(trip_planner_agent, "LLM_BASE_URL", "https://example.test")
-    monkeypatch.setattr(trip_planner_agent, "LLM_TIMEOUT_SECONDS", 60)
-    monkeypatch.setattr(trip_planner_agent, "LLM_MAX_RETRIES", 1)
-
     expected_result = build_planner_draft(day_count=3)
-    FakeChatOpenAI, _ = install_fake_langchain_openai(monkeypatch, expected_result)
+    FakeAgentLoop.result_dict = expected_result.model_dump(mode="json")
+    FakeAgentLoop.usage = {"prompt_tokens": 100, "completion_tokens": 50}
+    FakeAgentLoop.run_history = []
+    _patch_agent_loop(monkeypatch)
 
-    result, usage = trip_planner_agent.generate_planner_draft(
+    events = []
+    result, usage, contexts = trip_planner_agent.generate_planner_draft(
         request=build_trip_request(),
-        rag_contexts=["大理古城适合傍晚散步。", "洱海生态廊道适合骑行。"],
+        rag_contexts=["大理古城适合傍晚散步。"],
         day_count=3,
+        on_event=events.append,
     )
 
     assert result == expected_result
     assert usage["prompt_tokens"] == 100
     assert usage["completion_tokens"] == 50
-    assert FakeChatOpenAI.last_init_kwargs == {
-        "model": "fake-model",
-        "temperature": 0.3,
-        "api_key": "test-key",
-        "base_url": "https://example.test",
-        "timeout": 60,
-        "max_retries": 1,
-    }
+    assert contexts == ["大理古城适合傍晚散步。"]
+    assert FakeAgentLoop.last_kwargs.get("on_event") is not None
+    assert FakeAgentLoop.last_run_kwargs["submit_tool_name"] == "submit_itinerary"
+    assert any(event.type.value == "turn_start" for event in events)
 
 
 def test_generate_planner_draft_builds_prompt_with_request_and_rag_context(monkeypatch) -> None:
     """测试 prompt 中包含用户请求信息和本地攻略上下文。"""
     monkeypatch.setattr(trip_planner_agent, "LLM_API_KEY", "test-key")
-    monkeypatch.setattr(trip_planner_agent, "LLM_MODEL", "fake-model")
-    monkeypatch.setattr(trip_planner_agent, "LLM_BASE_URL", "")
-    monkeypatch.setattr(trip_planner_agent, "LLM_TIMEOUT_SECONDS", 60)
-    monkeypatch.setattr(trip_planner_agent, "LLM_MAX_RETRIES", 1)
-
     expected_result = build_planner_draft(day_count=3)
-    FakeChatOpenAI, _ = install_fake_langchain_openai(monkeypatch, expected_result)
+    FakeAgentLoop.result_dict = expected_result.model_dump(mode="json")
+    FakeAgentLoop.run_history = []
+    _patch_agent_loop(monkeypatch)
 
     trip_planner_agent.generate_planner_draft(
         request=build_trip_request(),
@@ -222,36 +260,31 @@ def test_generate_planner_draft_builds_prompt_with_request_and_rag_context(monke
         day_count=3,
     )
 
-    messages = FakeChatOpenAI.last_messages
-    assert messages is not None
-    assert messages[0][0] == "system"
-    assert "旅行规划助手" in messages[0][1]
-    assert messages[1][0] == "human"
-    assert "目的地：大理" in messages[1][1]
-    assert "偏好：自然风景、拍照、美食" in messages[1][1]
-    assert "本地攻略上下文：" in messages[1][1]
-    assert "大理古城适合傍晚散步。" in messages[1][1]
-    assert "洱海生态廊道适合骑行。" in messages[1][1]
+    run_kwargs = FakeAgentLoop.last_run_kwargs
+    assert run_kwargs is not None
+    assert "旅行规划助手" in run_kwargs["system_prompt"]
+    assert "目的地：大理" in run_kwargs["task_prompt"]
+    assert "偏好：自然风景、拍照、美食" in run_kwargs["task_prompt"]
+    assert "大理古城适合傍晚散步。" in run_kwargs["task_prompt"]
+    assert "洱海生态廊道适合骑行。" in run_kwargs["task_prompt"]
 
 
 def test_generate_planner_draft_returns_none_when_day_count_mismatches(monkeypatch) -> None:
     """测试当 LLM 返回的天数不符合预期时，会回退为 None。"""
     monkeypatch.setattr(trip_planner_agent, "LLM_API_KEY", "test-key")
-    monkeypatch.setattr(trip_planner_agent, "LLM_MODEL", "fake-model")
-    monkeypatch.setattr(trip_planner_agent, "LLM_BASE_URL", "")
-    monkeypatch.setattr(trip_planner_agent, "LLM_TIMEOUT_SECONDS", 60)
-    monkeypatch.setattr(trip_planner_agent, "LLM_MAX_RETRIES", 1)
-
     wrong_result = build_planner_draft(day_count=2)
-    install_fake_langchain_openai(monkeypatch, wrong_result)
+    FakeAgentLoop.result_dict = wrong_result.model_dump(mode="json")
+    FakeAgentLoop.run_history = []
+    _patch_agent_loop(monkeypatch)
 
-    result, usage = trip_planner_agent.generate_planner_draft(
+    result, usage, _contexts = trip_planner_agent.generate_planner_draft(
         request=build_trip_request(),
         rag_contexts=["大理古城适合傍晚散步。"],
         day_count=3,
     )
 
     assert result is None
+    assert usage["prompt_tokens"] == 100
 
 
 def test_generate_dynamic_planner_draft_uses_poi_id_candidates(monkeypatch) -> None:
@@ -274,8 +307,17 @@ def test_generate_dynamic_planner_draft_uses_poi_id_candidates(monkeypatch) -> N
             for index in range(1, 4)
         ],
     )
-    FakeChatOpenAI, _ = install_fake_langchain_openai(monkeypatch, expected_result)
+    FakeAgentLoop.result_dict = expected_result.model_dump(mode="json")
+    FakeAgentLoop.usage = {"prompt_tokens": 100, "completion_tokens": 50}
+    FakeAgentLoop.run_history = []
+    _patch_agent_loop(monkeypatch)
     request = build_trip_request().model_copy(update={"destination": "上海"})
+
+    # 跳过高德扩展，避免单测依赖外网
+    monkeypatch.setattr(
+        "app.services.place_candidate_service.expand_spot_candidates_via_amap",
+        lambda pool: 0,
+    )
 
     result, usage = trip_planner_agent.generate_dynamic_planner_draft(
         request=request,
@@ -284,11 +326,24 @@ def test_generate_dynamic_planner_draft_uses_poi_id_candidates(monkeypatch) -> N
     )
 
     assert result == expected_result
-    assert usage == {"prompt_tokens": 100, "completion_tokens": 50}
-    assert FakeChatOpenAI.last_messages is not None
-    assert "spot_1" in FakeChatOpenAI.last_messages[1][1]
-    assert "hotel_1" in FakeChatOpenAI.last_messages[1][1]
-    assert "禁止自行创造或改写 poi_id" in FakeChatOpenAI.last_messages[0][1]
+    # Research + Plan + Verify 各计一次 token
+    assert usage["prompt_tokens"] == 300
+    assert usage["completion_tokens"] == 150
+    submits = [item["submit_tool_name"] for item in FakeAgentLoop.run_history]
+    assert submits == [
+        "submit_research_brief",
+        "submit_dynamic_itinerary",
+        "submit_verify_result",
+    ]
+    plan_run = next(
+        item
+        for item in FakeAgentLoop.run_history
+        if item["submit_tool_name"] == "submit_dynamic_itinerary"
+    )
+    assert "spot_1" in plan_run["task_prompt"]
+    assert "hotel_1" in plan_run["task_prompt"]
+    assert "禁止编造 poi_id" in plan_run["system_prompt"]
+    assert "Plan 角色" in plan_run["system_prompt"]
 
 
 def test_generate_dynamic_planner_draft_returns_none_without_api_key(monkeypatch) -> None:

@@ -1,0 +1,40 @@
+{
+  "itinerary": {
+    "summary": "上海两日城市美食线。",
+    "tips": ["地铁出行", "外滩夜景错峰"],
+    "hotel_poi_id": "hotel_1",
+    "days": [
+      {
+        "day_index": 1,
+        "theme": "外滩夜色",
+        "spot_poi_id": "spot_1",
+        "spot_reason": "经典天际线",
+        "meal_poi_id": "meal_1",
+        "meal_notes": "本帮菜偏清淡",
+        "daily_note": "夜景步行"
+      },
+      {
+        "day_index": 2,
+        "theme": "城区漫游",
+        "spot_poi_id": "spot_2",
+        "spot_reason": "街区氛围好",
+        "meal_poi_id": "meal_2",
+        "meal_notes": "小吃为主",
+        "daily_note": "控制步行距离"
+      }
+    ]
+  },
+  "candidate_poi_ids": ["spot_1", "spot_2", "meal_1", "meal_2", "hotel_1"],
+  "events": [
+    {"type": "phase_start", "data": {"phase": "research"}},
+    {"type": "tool_execution_start", "tool_name": "web_search"},
+    {"type": "tool_execution_end", "tool_name": "web_search", "ok": true},
+    {"type": "phase_end", "data": {"phase": "research"}, "ok": true},
+    {"type": "phase_start", "data": {"phase": "plan"}},
+    {"type": "submit_accepted", "tool_name": "submit_dynamic_itinerary"},
+    {"type": "phase_end", "data": {"phase": "plan"}, "ok": true},
+    {"type": "phase_start", "data": {"phase": "verify"}},
+    {"type": "phase_end", "data": {"phase": "verify"}, "ok": true}
+  ],
+  "token_usage": {"prompt_tokens": 42000, "completion_tokens": 6000}
+}
