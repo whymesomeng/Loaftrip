@@ -19,7 +19,7 @@ Loaftrip 面向中文旅行场景：用户在前端填写目的地、日期、�
 
 **规划表单（含目的地图卡） → 城市分级 → RAG / 动态候选 → 偏好约束 + 网页证据 → Agent 编排（含 Verify 回环） → 行程装配 → 地图/天气 → 结果页智能调整 → 历史与导出 → 评测中台 / 知识中台观测**
 
-本仓库在 [智旅云图 / zhilv-yuntu](https://github.com/tutu-zzz/zhilv-yuntu) 基础上演进。下文用对照表写清：**以前（上游/早期） vs 现在（本仓库）** 差在哪里。截图全部来自 **本机真实生成与保存**（天津 dynamic 行程 `trip_天津_2026-12-18` 等），不是设计稿。
+截图全部来自 **本机真实生成与保存**（天津 dynamic 行程 `trip_天津_2026-12-18` 等），不是设计稿。底座参考 [智旅云图](https://github.com/tutu-zzz/zhilv-yuntu)；下文只展开 **本仓库自身技术实现**。
 
 > **数据边界**：6 城本地 Markdown 攻略仅供 RAG 参考；动态城市实体来自当次高德候选；网页证据用于软属性加权。门票、房价、营业状态均为规划估算，不保证实时可订。
 
@@ -28,7 +28,6 @@ Loaftrip 面向中文旅行场景：用户在前端填写目的地、日期、�
 ## 目录
 
 - [效果展示（真机运行结果）](#效果展示真机运行结果)
-- [与上游 / 早期版本的技术差异](#与上游--早期版本的技术差异)
 - [前端页面说明](#前端页面说明)
 - [核心技术详解](#核心技术详解)
 - [当前指标速览](#当前指标速览)
@@ -111,84 +110,6 @@ SQLite 持久化后的列表：天津（dynamic）、大理（curated）、长�
 
 ---
 
-## 与上游 / 早期版本的技术差异
-
-对照对象：[tutu-zzz/zhilv-yuntu（智旅云图）](https://github.com/tutu-zzz/zhilv-yuntu) 及本仓库早期「Prompt + RAG 出行程」形态。下表写的是 **能力差异**，不是否定上游——上游已有 RAG、地图、导出等扎实底座。
-
-### 总览对照
-
-| 维度 | 以前（上游 / 早期） | **现在（Loaftrip 本仓库）** |
-| --- | --- | --- |
-| 未沉淀城市 | 能力弱或难稳定生成 | **dynamic**：高德候选池 + Research→Plan→Verify |
-| Planner 输出 | 易直接写中文地名（易幻觉） | **只交 POI ID**，服务层回填实体 |
-| 额外要求 | 多进 Prompt，难保证落地 | **`PreferenceConstraints`** 解析 → 打分 / force·forbid 装配 |
-| 网页搜索 | 原文塞给模型为主 | **主题证据**（避网红/本地菜/景观…）写入 `web_signals` 改排序 |
-| 行程校验 | 弱或靠模型自觉 | **Verify 确定性检查** + **回环重规划**（POI 去重/换池） |
-| 过程可见 | 黑盒为主 | **SSE**：phase / tool / `verify_retry` / steer / HITL |
-| 智能调整 | 有基础编辑 | **日级自然语言 + 快捷语**；避海等可换点 |
-| RAG 质量 | 规则/LLM Rewrite + Rerank 演进中 | Hybrid RRF + 目的地隔离；评测 **Top1 100% / MRR 1.000**（18 case） |
-| 知识运营 | 入库为主 | **指纹版本 + 发布门禁 + 快照回滚** |
-| 评测 | 检索脚本为主 | **Eval Hub** 分层 gate/quality/effect + `/ops` 趋势 |
-| 前端观感 | 偏表单 | **氛围 Hero、六城图卡、结果点位图、历史 Hero**（见真机截图） |
-
-### 差异一：额外要求从「写进 Prompt」→「改选点」
-
-| | 以前 | 现在 |
-| --- | --- | --- |
-| 「一天两个景点」 | 模型可能忽略 | `two_spots` 约束密度，装配补上下午景 |
-| 「只有第 N 天看海/日出」 | 易变成天天滨海 | `ThemeSchedule` **按天 force/forbid**；未提则不封杀滨海 |
-| 「本地菜 / 避网红」 | 文案层提示 | 本地打分 + **网页主题证据** 加权/降权 |
-
-模块：`trip_preference.py`、`web_preference_signals.py`、`trip_service.py`。
-
-### 差异二：网页搜索从「参考原文」→「结构化证据」
-
-| | 以前 | 现在 |
-| --- | --- | --- |
-| 用法 | 摘要进 LLM 上下文 | 按主题检索 → 地名打标 → `pool.web_signals` |
-| 主题例 | — | `avoid_viral` / `local_food` / `landscape` / `family` / `quiet` |
-| 失败 | 可能阻断或空提示 | 降级不阻断主流程；结果可缓存 |
-
-### 差异三：动态城市从「难规划」→「候选池 + 回环」
-
-| | 以前 | 现在 |
-| --- | --- | --- |
-| 实体来源 | 易编造 | **仅候选池 POI**（真机点位页可见声明） |
-| 质量闸 | 弱 | Verify：天数、**景点/餐饮 ID 不重复**、可选间距 |
-| 失败处理 | 直接烂尾或硬过 | **`VERIFY_RETRY`**：只改冲突、保留美食主线/节奏/交通框架 |
-| 池不够 | 重复或空 | 「小吃街自由拼吃」+ `notes` / `daily_note` 软降级 |
-
-真机过程文案（正常纠偏，非崩溃）：
-
-```text
-校验未通过，回环重规划：请仅修正重复项，保留整体框架（美食主线、轻松节奏、地铁+步行、第三天加量）…
-不要复用 B0IA3PH2XL / B00160DB75 / B0FFHSQBIK …；不够则「小吃街自由拼吃」…
-```
-
-对应截图链路：规划页点「开始规划」→ SSE 可见回环 → 结果页出天津 4 日行程 → 可保存进历史。
-
-### 差异四：RAG / 知识 / 评测工程化加深
-
-| | 以前 | 现在 |
-| --- | --- | --- |
-| 召回 | 向量 + 规则 Rerank 起步 | **Hybrid（Dense∩BM25 RRF）** + Cross-encoder + 可选 Redis |
-| 串城 | 曾是痛点 | `destination` metadata + pollution=0 门禁 |
-| 发布 | 清库入库 | `ingested` → quality → **`published` / `gate_failed`** + 快照回滚 |
-| 评测 | 单脚本 | Eval Hub **full**（结构门禁 + 黄金集 + 检索 + live） |
-
-### 差异五：产品前端与可观测
-
-| | 以前 | 现在 |
-| --- | --- | --- |
-| 规划页 | 表单为主 | Hero + 热门目的地图卡 + 快捷语（**图一真机**） |
-| 结果页 | 文本行程 | 地图、天气、按天预算、点位图、智能调整（**真机**） |
-| 历史 | 列表 | 氛围图 + 多城混合 curated/dynamic（**真机**） |
-| 运维 | 日志 | `/ops/summary`、趋势、知识版本列表 |
-
-更细的机制说明见下一节「核心技术详解」。
-
----
-
 ## 前端页面说明
 
 导航：顶栏「智能旅行助手」+ 分段控件 **规划 / 结果 / 历史**（`App.vue`）。浅灰底 `#F2F2F7` + 白卡片 + 系统蓝 `#007AFF`。
@@ -223,103 +144,151 @@ SQLite 持久化后的列表：天津（dynamic）、大理（curated）、长�
 
 ## 核心技术详解
 
-本节展开「现在怎么做」；与上游差异总表见 [与上游 / 早期版本的技术差异](#与上游--早期版本的技术差异)。  
-下文机制均可在真机流程中观察到（天津 dynamic 截图、SSE 回环文案、点位「高德 POI 候选池」声明）。
+本仓库的技术主线可以概括为：**结构化约束 + 可观测 Agent + POI 锚定 + 可评测 RAG/知识运营**。  
+下列机制均可在真机流程中核对（天津 dynamic 截图、SSE 回环文案、点位「高德 POI 候选池」声明）。
 
-### 1. 双路径城市规划
+### 1. 城市分级与双路径规划
 
-| 路径 | 触发 | 技术要点 |
-| --- | --- | --- |
-| **curated** | 六城沉淀攻略 | RAG（Hybrid + Rewrite + Rerank）→ Planner → 装配 |
-| **dynamic** | 其他城市（如天津） | 高德候选池 → 网页证据 → **Research→Plan→Verify** → POI ID 回填 |
+入口：`city_resolver_service`（别名规范化、高德行政区、覆盖分级）。
 
-`city_resolver_service` 做行政区解析与覆盖分级；省级过大等会拒绝并提示改具体城市。
+| 路径 | 触发条件 | 主链路 | 关键模块 |
+| --- | --- | --- | --- |
+| **curated** | 北京/成都/大理/三亚/厦门/西安 等有本地攻略 | Query Rewrite → Hybrid 检索 → Rerank → Planner → 装配 | `rag/`、`trip_planner_agent`、`trip_service` |
+| **dynamic** | 地图可解析且候选充足的未沉淀城市（如天津） | 候选池采集 → 网页主题证据 → Research→Plan→Verify → ID 回填装配 | `place_candidate_service`、`web_preference_signals`、`phases` |
+| **拒绝** | 省级过大 / 解析失败 / 候选不足 | 返回明确错误，提示改具体城市 | `CityCoverageTier.INSUFFICIENT_DATA` 等 |
 
-### 2. 动态路径：Research → Plan → Verify（含回环重规划）
+### 2. 高德候选池（dynamic 实体唯一来源）
 
-实现：`MultiPhaseOrchestrator`（`agents/phases.py`）+ `trip_planner_agent`。
+`place_candidate_service.collect_city_candidate_pool`：
+
+1. 按 **景点 / 餐饮 / 住宿** 类别拉取高德 POI  
+2. 过滤跨城、无坐标、重复  
+3. 按意图 / 景观 / 饮食等做扩召回  
+4. 检查最低覆盖（`meets_minimum` / `shortages`）  
+5. 可选挂上 `pool.web_signals`（网页主题分）
+
+之后所有「正式点位」必须是池内 `poi_id`。结果页每个点位卡片写明来源，见真机「地图点位明细」截图。
+
+### 3. Research → Plan → Verify 与回环重规划
+
+编排：`MultiPhaseOrchestrator`（`agents/phases.py`）+ `AgentLoop` + `ToolPolicy`。
 
 ```text
-Research（天气 / web_search，可并行）
-    → Plan（只输出候选池内 spot_poi_id / meal_poi_id / hotel_poi_id）
-    → Verify（check_itinerary_constraints 等确定性检查）
-         ├─ 通过 → 提交装配
-         └─ 失败 → 发出 VERIFY_RETRY（「校验未通过，回环重规划」）
-                    把 feedback 喂回 Plan，有限次重试
+Research  天气 / web_search（次数受限，可并行）
+   ↓
+Plan      只输出 spot_poi_id / meal_poi_id / hotel_poi_id + 理由/时间块
+   ↓
+Verify    check_itinerary_constraints（确定性）
+   ├─ pass → submit → trip_service 装配回填
+   └─ fail → VERIFY_RETRY → feedback 喂回 Plan（有限次）
 ```
 
-**Verify 硬约束**（`check_itinerary_constraints` / submit gate）：
+**提交门禁**（`_build_dynamic_submit_gate`）常见要求：已做网页搜索、`fact_check` 通过、ID 均在候选池、天数合法、可选间距。
 
-- `day_index` 连续且匹配行程天数
-- **景点 / 餐饮 POI ID 不跨天重复**
-- 可选：景点两两距离不超过用户间距上限
-- 动态提交前：通常要求已 `web_search`、`fact_check` 通过；ID 必须落在候选池（禁止幻觉地名）
+**Verify 硬约束**（`check_itinerary_constraints`）：
 
-前端 SSE 会收到 `verify_retry` 事件，时间线可见「校验未通过，回环重规划：…」。
+- `day_index` 连续且等于行程天数  
+- **景点 / 餐饮 `poi_id` 全局不重复**  
+- 可选：景点两两 Haversine 距离 ≤ 用户上限  
 
-#### 真实 feedback 示例（天津动态规划）
+前端通过 SSE 订阅：`phase_start/end`、`tool_*`、**`verify_retry`**、`steer`、HITL 确认等。
 
-当 Verify 发现重复景点/餐饮时，回环给 Plan 的纠偏指令形如（保留整体框架，只改冲突项）：
+#### 运行时 feedback 示例（天津，正常纠偏）
 
 ```text
 校验未通过，回环重规划：请仅修正重复项，保留整体框架
 （美食主线、轻松节奏、地铁+步行、第三天加量）：
-1) 第4天返程日景点改为候选池中未使用的近站/轻松景点，
-   或改为纯伴手礼采购+返程（不设重复景点），
-   不要复用意式风情区 B0IA3PH2XL；
-2) 第3天下午加量点改用候选池中未使用的景点
-   （如五大道片区其他候选或室内相声茶馆类），
-   不要复用古文化街 B00160DB75；
-   小吃二刷需求可在 daily_note 中提示但不作为正式景点；
-3) 餐饮去重：石头门坎 B0FFHSQBIK 仅保留一次（建议第1天晚餐），
-   第3/4天午餐改用其他未使用餐饮候选；
-   津门张记 B0J1ZCQ5YL 仅保留第1天午餐，第3天晚餐换未使用候选；
-4) 若候选池餐饮不够填满去重后的餐位，
-   可将部分餐次标为「小吃街自由拼吃（不计正式餐饮POI）」并在 notes 说明，避免重复。
+1) 第4天返程日景点改用候选池未使用近站/轻松点，或伴手礼+返程，
+   勿复用意式风情区 B0IA3PH2XL；
+2) 第3天下午加量改用未使用景点（五大道其他候选/室内相声茶馆等），
+   勿复用古文化街 B00160DB75；小吃二刷写入 daily_note，不作正式景点；
+3) 餐饮去重：石头门坎 B0FFHSQBIK、津门张记 B0J1ZCQ5YL 各只保留一次，
+   其余餐次换池内未使用餐饮；
+4) 池不够时标「小吃街自由拼吃（不计正式餐饮POI）」并在 notes 说明。
 ```
 
-技术含义：
-
-| 手段 | 作用 |
+| 机制 | 实现要点 |
 | --- | --- |
-| **POI ID 级去重** | 用高德 ID（如 `B0IA3PH2XL`）精确禁止复用，而不是比中文名模糊匹配 |
-| **未使用候选替换** | 只从当前城市候选池里挑尚未占用的点 |
-| **软需求进 daily_note** | 「想再刷一次小吃街」写备注，不占正式 `spot_poi_id` |
-| **池耗尽降级** | 「小吃街自由拼吃」占位，避免硬凑重复 ID |
-| **保留框架** | 重规划不推翻美食主线 / 节奏 / 交通偏好，只修冲突 |
+| POI ID 级去重 | 用高德 ID 精确禁止复用，避免中文名模糊匹配 |
+| 未使用候选替换 | 只从当前池里挑尚未占用的 ID |
+| 软需求 | 二刷小吃等进 `daily_note`，不占 `spot_poi_id` |
+| 池耗尽降级 | 「小吃街自由拼吃」占位，避免硬凑重复 |
+| 保留框架 | 回环只修冲突，不推翻主线/节奏/交通偏好 |
+| 二次闸 | `trip_service` 再拒池外 ID、非法天数等 |
 
-装配层 `trip_service` 再次校验：池外 ID、重复 `day_index`、间距等，拒绝非法草稿。
+> 该文案出现在 Agent 过程时间线 = **质量闸在工作**，不是系统崩溃；修好后仍会出完整行程（见结果页真机图）。
 
-### 3. POI-ID 锚定（反幻觉）
+### 4. POI-ID 协议与反幻觉
 
-动态 Planner **协议级**只交 ID；名称、地址、坐标、图片由服务层按候选池回填。结果页点位文案明确「来自当前城市的高德 POI 候选池」。评测黄金集 / live 可断言 `forbid_invented_poi`。
+动态 Planner **协议级**禁止输出自由地名：只交候选池内 ID。  
+`trip_service` 按 ID 回填名称、地址、坐标、`image_url`、预算估算。  
+评测层可用 `forbid_invented_poi` 断言（黄金集 / live）。
 
-### 4. 偏好约束落地（不只写进 Prompt）
+### 5. 偏好约束（`PreferenceConstraints`）
 
-`trip_preference.py` → `PreferenceConstraints`：两景点密度、看海/日出日程、本地菜、避网红等进入 **打分与 force/forbid 装配**。未提看海时不封杀滨海点。
+入口：`resolve_preference_constraints(special_notes, day_count=…)`（`trip_preference.py`）。
 
-### 5. 网页主题证据进排序
+| 字段 | 语义 | 如何落地 |
+| --- | --- | --- |
+| `two_spots` | 一天两景点密度 | 装配补上下午景、控制节奏 |
+| `sea_view` / `sunrise` | `ThemeSchedule`：哪几天强制/允许景观 | **按天** force；非景观日 forbid 堆叠；**未提则不封杀**滨海普通点 |
+| `avoid_viral` | 避网红 | 打分降权 + 网页 avoid 主题 |
+| `local_food` | 本地菜 | 打分抬升 + 网页 prefer 主题 |
 
-`web_preference_signals.py`：按主题检索 → 地名打标 → `pool.web_signals` → 改选点权重（避网红、本地菜、景观、亲子、清静等）。搜索可 Redis 缓存。
+另有交通偏好写入 tips、节奏控制每天景点数。约束会进入 `place_preference_score` 与 Planner 规则文本，而不是只贴在用户 Prompt 末尾。
 
-### 6. curated RAG 工程化
+### 6. 网页主题证据（`web_preference_signals`）
 
-Rewrite（LLM/规则）→ Embedding → Hybrid（向量+BM25 RRF）→ 噪声过滤 → Cross-encoder Rerank（可缓存）→ 目的地隔离 → Planner。质量门禁与知识版本见后文。
+1. 根据约束激活主题：`avoid_viral` / `local_food` / `landscape` / `family` / `quiet` …  
+2. 构造查询 → `web_search`（可 Redis 缓存）  
+3. 从摘要抽地名/线索 → 给候选打分  
+4. 写入 `pool.web_signals` → 选点与换点加权  
 
-### 7. 智能调整
+设计：高德负责「真实地点」，网页负责「软属性」；搜索失败降级，不阻断主流程。
 
-结果页自然语言 / 快捷语 → `edit_trip`：可换点（如避海）、改密度；已绑定 POI 时软改说明；预算结构与日期可保留。
+### 7. curated RAG 全链路
 
-### 8. 可观测与评测
+```text
+用户备注/偏好
+  → Query Rewrite（LLM；失败则规则降级）
+  → Embedding
+  → Hybrid 召回：向量 ∩ BM25，RRF 融合；where destination=城市
+  → 噪声预过滤（如「文档开头」）
+  → Cross-encoder Rerank（可缓存）
+  → top-k 片段 → curated Planner
+  → trip_service 装配 + 可选地图/天气 enrich
+```
 
-- 规划中：SSE（phase / tool / **verify_retry** / steer / HITL）
-- 知识：指纹版本、发布门禁、快照回滚
-- Eval Hub：`gate` / `quality` / `effect`；`/ops` 趋势与漂移
+配套：`retrieval_rules.json`（全局/分城 triggers→keywords）、目的地隔离、知识指纹与发布门禁（见「知识中台」）、Eval Hub 质量层。
 
-### 9. 缓存与持久化
+### 8. 智能调整（结果页）
 
-Redis：天气 / 地图 / RAG / Rerank / 网页搜索（可关、可降级）。  
-SQLite：用户主动保存的行程（历史页）。
+`edit_trip`：指定 `edit_scope=day_N` + 自然语言（或快捷语）。
+
+- 可换景点（如「不想看海」）  
+- 可改节奏/密度  
+- 已绑定 POI 时优先软改说明，必要时换池内点  
+- 可保留预算结构与旅行日期等约束  
+
+前端：`Result.vue` 下拉选天 + textarea +「不想看海 / 节奏更轻松 / 当地特色菜」。
+
+### 9. Token、SSE 与会话控制
+
+- Token：Rewrite / Embedding / Rerank / Planner **分项累计**，终端与行程字段可观测  
+- SSE：规划全程事件流；支持 **steer** 中途纠偏、**HITL** 确认敏感工具、取消会话  
+- 工具策略：`ToolPolicy` 限制 `web_search` / `resolve` / `fact_check` 等次数，防止空转  
+
+### 10. 缓存、持久化、评测、运维（摘要）
+
+| 能力 | 技术 |
+| --- | --- |
+| 缓存 | Redis：天气 / 地图 / RAG / Rerank / 网页搜索；关或挂掉则跳过 |
+| 用户数据 | SQLite 保存完整行程 → 历史页 |
+| 评测 | Eval Hub：`gate` / `quality` / `effect` / `full` |
+| 知识 | 指纹版本 → quality → `published`/`gate_failed` + Chroma 快照回滚 |
+| 运维 | `/ops/summary`、`/ops/eval/trend`、知识版本与回滚 API |
+
+细节见后文对应专章。
 
 ---
 
@@ -359,35 +328,20 @@ SQLite：用户主动保存的行程（历史页）。
 | Latency | Embedding + Hybrid 召回 + Rerank 平均耗时 |
 | 必需词覆盖 | case 正向断言是否在攻略正文中出现 |
 
-### 优化轨迹（相对基线逐步叠加）
+### 本仓库检索链路怎么堆到当前分数
 
-| 阶段 | Top1 | MRR | Latency | 改了什么 |
-| --- | ---: | ---: | ---: | --- |
-| 规则级基线 | 80.0%（12/15） | 0.889 | ~462 ms | 关键词 Rewrite + 启发式 Rerank |
-| + LLM Query Rewrite | 86.7%（13/15） | 0.922 | ~348 ms | LLM 提炼检索词；403/失败降级规则 |
-| + Cross-encoder Rerank | 93.3%（14/15） | 0.967 | ~728 ms | DashScope 语义重排；噪声预过滤 |
-| + Rerank Redis 缓存命中 | 93.3% | 0.967 | **~425 ms（约 −41.6%）** | 同 query + 候选哈希复用分数 |
-| + Hybrid（Dense ∩ BM25 RRF）+ 目的地隔离 | ≈94–100%\* | ↑ | — | 混合召回；`destination` metadata 防串城 |
-| + 用例/规则对齐 + 知识校验门禁 | **100%（18/18）** | **1.000** | **~693 ms** | 6 城 18 case；规则词与攻略对齐；Eval Hub `full` |
+| 能力层 | 作用 | 对指标的贡献（经验） |
+| --- | --- | --- |
+| LLM / 规则 Query Rewrite | 把备注收成可检索关键词 | 抬升命中与 MRR |
+| Hybrid（Dense ∩ BM25 RRF） | 语义 + 字面互补 | 减少漏召 |
+| 噪声预过滤 | 去掉「文档开头」等 | Noise→0 |
+| Cross-encoder Rerank | 语义重排专题片段 | Top1 / MRR 显著上升 |
+| Redis Rerank/RAG 缓存 | 命中跳过 API | 延迟可降约 40%（命中时） |
+| 目的地隔离 + 规则/用例对齐 | 防串城；规则词必须在攻略中 | Pollution→0；门禁可过 |
+| Eval Hub 固化 | gate + quality + live | 可回归、可发版 |
 
-\* 中间阶段 case 集从 15→18，不完全同分布。前四行来自 `CHANGELOG` 同批 15-case 对照；最后一行为当前仓库实测。
-
-### 相对上一公开点（2026-12-11 → 2026-12-18）
-
-| 指标 | 上次 | **现在** | 变化 |
-| --- | ---: | ---: | --- |
-| Top1 标题命中 | 94.4%（17/18） | **100%（18/18）** | +5.6 pp |
-| MRR | 0.972 | **1.000** | +0.028 |
-| TopK / Noise / Pollution | 100% / 0 / 0 | 100% / 0 / 0 | 持平 |
-| 必需词覆盖 | 57/58 | 57/58 | 持平 |
-| Avg Latency | ~732 ms | **693.3 ms** | 略降 |
-
-本期主要改动：
-
-- **检索链路**：Hybrid RRF + Cross-encoder +（可选）RAG/Rerank 缓存
-- **知识一致性**：成都规则「锦里」→「锦城公园」，`rag_structure` 门禁通过
-- **评测资产**：补齐 `trip_golden_cases.json` / `trip_live_cases.json`，`full` 四层可跑通
-- **产品侧**（不计入 Top1，但影响真实行程）：偏好约束日级落地、网页主题证据进打分、前端可视化
+历史对照实验（CHANGELOG，15-case 批次）曾录到：规则基线 Top1≈80% / MRR≈0.889 → +Rewrite → +Cross-encoder≈93.3% / 0.967 → 缓存命中延迟≈425ms。  
+**当前仓库实测（18-case）**：Top1 **100%**、MRR **1.000**、延迟≈693ms（见上表）。
 
 ```powershell
 cd backend
