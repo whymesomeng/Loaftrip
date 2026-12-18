@@ -8,10 +8,10 @@
 [![Eval Hub](https://img.shields.io/badge/Eval%20Hub-full%20PASS-success)](#评测中台eval-hub)
 
 <p align="center">
-  <img src="./assets/showcase/ui-dest-dali.jpg" alt="Loaftrip 目的地氛围（与前端规划页同源）" width="920" />
+  <img src="./assets/showcase/real-home.png" alt="规划页真机截图：天津之旅" width="920" />
 </p>
 
-<p align="center"><sub>上图与前端「热门目的地 / 氛围 Hero」共用同一套城市配图（<code>frontend/public/images/destinations/</code>）</sub></p>
+<p align="center"><sub>图一 · 规划页真机截图（热门目的地图卡 + 表单 + 额外要求）</sub></p>
 
 Loaftrip 面向中文旅行场景：用户在前端填写目的地、日期、预算、人数、节奏、交通偏好与额外要求后，后端生成结构化行程，并补充地图点位、天气、预算拆分与可导出文档。
 
@@ -33,8 +33,9 @@ Loaftrip 面向中文旅行场景：用户在前端填写目的地、日期、�
 
 ## 目录
 
-- [效果展示（对齐真实前端）](#效果展示对齐真实前端)
+- [效果展示（真机截图）](#效果展示真机截图)
 - [前端页面说明](#前端页面说明)
+- [核心技术详解](#核心技术详解)
 - [当前指标速览](#当前指标速览)
 - [检索质量指标与优化轨迹](#检索质量指标与优化轨迹)
 - [项目亮点](#项目亮点)
@@ -52,82 +53,184 @@ Loaftrip 面向中文旅行场景：用户在前端填写目的地、日期、�
 
 ---
 
-## 效果展示（对齐真实前端）
+## 效果展示（真机截图）
 
-README 配图与线上前端使用**同一套目的地素材**，保证「文档里看到的城市图」和「规划页热门目的地 / 结果页 Hero」一致。
+以下均为本仓库前端真实界面截图（天津动态规划示例等），与代码实现一致。
 
-### 六城目的地图卡（规划页「热门目的地」同源）
+### 图一 · 规划页
 
-| 大理 | 北京 | 成都 |
-| :---: | :---: | :---: |
-| <img src="./assets/showcase/ui-dest-dali.jpg" width="260" alt="大理" /> | <img src="./assets/showcase/ui-dest-beijing.jpg" width="260" alt="北京" /> | <img src="./assets/showcase/ui-dest-chengdu.jpg" width="260" alt="成都" /> |
-| 洱海 · 古城 | 故宫 · 长城 | 宽窄 · 慢生活 |
+<p align="center">
+  <img src="./assets/showcase/real-home.png" alt="规划页：目的地图卡、表单、额外要求" width="920" />
+</p>
 
-| 厦门 | 三亚 | 西安 |
-| :---: | :---: | :---: |
-| <img src="./assets/showcase/ui-dest-xiamen.jpg" width="260" alt="厦门" /> | <img src="./assets/showcase/ui-dest-sanya.jpg" width="260" alt="三亚" /> | <img src="./assets/showcase/ui-dest-xian.jpg" width="260" alt="西安" /> |
-| 鼓浪屿 · 海风 | 海滩 · 度假 | 城墙 · 古迹 |
+含：城市氛围 Hero、六城「热门目的地」图卡、目的地/日期/人数、节奏·住宿·预算·交通、旅行/饮食偏好 Chip、额外要求快捷语与备注、「开始规划」。
 
-### 页面结构对照
+### 结果页 · 概览 / 地图 / 天气 / 预算
 
-| 前端页签 | 对应能力 | 视觉要点（当前实现） |
-| --- | --- | --- |
-| **规划** `Home.vue` | 填表 + SSE Agent 过程 + 开始规划 | 顶部城市氛围 Hero；六城图卡点选；偏好 Chip；额外要求快捷语；底部「开始规划」 |
-| **结果** `Result.vue` | 行程 / 地图 / 天气 / 预算 / **智能调整** / 导出 | 目的地 Hero；侧栏保存导出；景点图与地图；智能调整快捷语（不想看海 / 节奏更轻松 / 当地特色菜） |
-| **历史** `History.vue` | SQLite 已保存行程列表 | 顶部氛围 Hero；卡片打开/删除 |
+<p align="center">
+  <img src="./assets/showcase/real-result.png" alt="结果页：概览、预算、地图、天气" width="920" />
+</p>
 
-本地预览示例结果页（无需真实生成）：
+侧栏：返回规划 / 保存 / 历史 / 导出 PDF·Markdown；主区：行程概览、预算明细、高德景点地图、天气预报。
 
-```text
-http://127.0.0.1:5173/#demo-result
-```
+### 结果页 · 智能调整 + 按天花费
 
-截真机图替换示意时，建议覆盖：
+<p align="center">
+  <img src="./assets/showcase/real-edit.png" alt="智能调整与按天花费" width="920" />
+</p>
 
-1. 规划页全貌（Hero + 热门目的地 + 表单 + 开始规划）
-2. 结果页（Hero + 概览 + 地图）
-3. 结果页「智能调整行程」卡片
-4. 历史页列表
+自然语言改某一天；快捷语「不想看海 / 节奏更轻松 / 当地特色菜」；按天拆分门票·餐饮·交通·住宿。
 
-可选示意（架构 / 运维）：`assets/showcase/arch-flow.jpg`、`ops.jpg`。
+### 结果页 · 地图点位明细
+
+<p align="center">
+  <img src="./assets/showcase/real-pois.png" alt="地图点位明细（高德 POI 候选池）" width="920" />
+</p>
+
+每个点位标注「来自当前城市的高德 POI 候选池」；无图时显示「暂无图片」。
+
+### 历史页
+
+<p align="center">
+  <img src="./assets/showcase/real-history.png" alt="历史行程列表" width="920" />
+</p>
+
+SQLite 已保存行程：查看详情 / 删除；支持 curated（如大理）与 dynamic（如天津、长沙）。
+
+六城图卡素材（与前端 `public/images/destinations/` 同源）：`assets/showcase/ui-dest-*.jpg`。
 
 ---
 
 ## 前端页面说明
 
-导航：顶栏「智能旅行助手」+ 分段控件 **规划 / 结果 / 历史**（`App.vue`）。整体为浅灰底 `#F2F2F7` + 白卡片 + 系统蓝 `#007AFF` 的 iOS 风格。
+导航：顶栏「智能旅行助手」+ 分段控件 **规划 / 结果 / 历史**（`App.vue`）。浅灰底 `#F2F2F7` + 白卡片 + 系统蓝 `#007AFF`。
 
-### 1. 规划页（`frontend/src/views/Home.vue`）
+### 1. 规划页（`Home.vue`）— 对应图一
 
 | 区块 | 内容 |
 | --- | --- |
-| 氛围 Hero | 根据目的地切换图片；展示「{城市}之旅 / N 天 · M 人 · 节奏」 |
-| 热门目的地 | 大理/北京/成都/厦门/三亚/西安 图卡，点击写入目的地 |
+| 氛围 Hero | 按目的地切换图；展示「{城市}之旅 / N 天 · M 人 · 节奏」 |
+| 热门目的地 | 六城图卡点选写入目的地；也可手输（如「天津」走动态路径） |
 | 目的地与日期 | 城市、起止日期、人数、旅行天数徽章 |
-| 偏好设置 | 节奏/住宿/预算、城际与市内交通、旅行偏好与饮食 Chip（带图标） |
-| 额外要求 | 快捷语：一天两个景点 / 第三天看海 / 当地特色菜 / 避开网红店 + 备注框 |
-| Agent 过程 | 生成中 SSE 时间线、HITL 确认、中途 steer |
+| 偏好设置 | 节奏/住宿/预算、城际与市内交通、旅行偏好与饮食 Chip |
+| 额外要求 | 快捷语 + 自由备注（如美食主线、避网红、看海第几天） |
+| Agent 过程 | SSE 时间线；可出现「校验未通过，回环重规划」；HITL / steer |
 | 提交 | 「开始规划」；可取消 |
 
-配图目录：`frontend/public/images/destinations/{dali,beijing,chengdu,xiamen,sanya,xian,default}.jpg`
-
-### 2. 结果页（`frontend/src/views/Result.vue`）
+### 2. 结果页（`Result.vue`）
 
 | 区块 | 内容 |
 | --- | --- |
-| 目的地 Hero | 与规划页同源城市图 + 日期跨度 |
-| 侧栏 | 返回规划 / 保存 / 历史；导出 PDF、Markdown |
-| 行程概览 | summary、tips（可按天气过滤防晒类提示） |
-| 预算明细 | 门票/酒店/餐饮/交通 + 按天花费 |
-| 景点地图 | `AmapTripMap` |
-| 天气 | 调用天气接口 |
-| **智能调整** | 选择第 N 天 + 自然语言；快捷：「不想看海」「节奏更轻松」「当地特色菜」 |
-| 点位明细 | 景点图（高德 `image_url`，失败占位） |
-| 每日行程 | details 折叠：景点/餐饮/住宿/交通/备注 |
+| Hero / 侧栏 | 目的地氛围；保存、历史、PDF/Markdown 导出 |
+| 概览与 tips | summary；交通等提示（可按天气过滤） |
+| 预算 | 分项合计 + **按天花费** |
+| 地图与点位 | 高德路线/缩略图；点位来自候选池 POI |
+| **智能调整** | 选第 N 天 + 自然语言 / 快捷语 → `edit_trip` |
 
-### 3. 历史页（`frontend/src/views/History.vue`）
+### 3. 历史页（`History.vue`）
 
-氛围 Hero + 已保存行程卡片（打开详情 / 删除）。数据来自 SQLite（`storage_service`）。
+氛围 Hero + 行程卡片（`trip_{城市}_{日期}`）；打开详情或删除。
+
+---
+
+## 核心技术详解
+
+本节说明本项目相对「纯 Prompt 拼行程」多做了哪些工程化能力。
+
+### 1. 双路径城市规划
+
+| 路径 | 触发 | 技术要点 |
+| --- | --- | --- |
+| **curated** | 六城沉淀攻略 | RAG（Hybrid + Rewrite + Rerank）→ Planner → 装配 |
+| **dynamic** | 其他城市（如天津） | 高德候选池 → 网页证据 → **Research→Plan→Verify** → POI ID 回填 |
+
+`city_resolver_service` 做行政区解析与覆盖分级；省级过大等会拒绝并提示改具体城市。
+
+### 2. 动态路径：Research → Plan → Verify（含回环重规划）
+
+实现：`MultiPhaseOrchestrator`（`agents/phases.py`）+ `trip_planner_agent`。
+
+```text
+Research（天气 / web_search，可并行）
+    → Plan（只输出候选池内 spot_poi_id / meal_poi_id / hotel_poi_id）
+    → Verify（check_itinerary_constraints 等确定性检查）
+         ├─ 通过 → 提交装配
+         └─ 失败 → 发出 VERIFY_RETRY（「校验未通过，回环重规划」）
+                    把 feedback 喂回 Plan，有限次重试
+```
+
+**Verify 硬约束**（`check_itinerary_constraints` / submit gate）：
+
+- `day_index` 连续且匹配行程天数
+- **景点 / 餐饮 POI ID 不跨天重复**
+- 可选：景点两两距离不超过用户间距上限
+- 动态提交前：通常要求已 `web_search`、`fact_check` 通过；ID 必须落在候选池（禁止幻觉地名）
+
+前端 SSE 会收到 `verify_retry` 事件，时间线可见「校验未通过，回环重规划：…」。
+
+#### 真实 feedback 示例（天津动态规划）
+
+当 Verify 发现重复景点/餐饮时，回环给 Plan 的纠偏指令形如（保留整体框架，只改冲突项）：
+
+```text
+校验未通过，回环重规划：请仅修正重复项，保留整体框架
+（美食主线、轻松节奏、地铁+步行、第三天加量）：
+1) 第4天返程日景点改为候选池中未使用的近站/轻松景点，
+   或改为纯伴手礼采购+返程（不设重复景点），
+   不要复用意式风情区 B0IA3PH2XL；
+2) 第3天下午加量点改用候选池中未使用的景点
+   （如五大道片区其他候选或室内相声茶馆类），
+   不要复用古文化街 B00160DB75；
+   小吃二刷需求可在 daily_note 中提示但不作为正式景点；
+3) 餐饮去重：石头门坎 B0FFHSQBIK 仅保留一次（建议第1天晚餐），
+   第3/4天午餐改用其他未使用餐饮候选；
+   津门张记 B0J1ZCQ5YL 仅保留第1天午餐，第3天晚餐换未使用候选；
+4) 若候选池餐饮不够填满去重后的餐位，
+   可将部分餐次标为「小吃街自由拼吃（不计正式餐饮POI）」并在 notes 说明，避免重复。
+```
+
+技术含义：
+
+| 手段 | 作用 |
+| --- | --- |
+| **POI ID 级去重** | 用高德 ID（如 `B0IA3PH2XL`）精确禁止复用，而不是比中文名模糊匹配 |
+| **未使用候选替换** | 只从当前城市候选池里挑尚未占用的点 |
+| **软需求进 daily_note** | 「想再刷一次小吃街」写备注，不占正式 `spot_poi_id` |
+| **池耗尽降级** | 「小吃街自由拼吃」占位，避免硬凑重复 ID |
+| **保留框架** | 重规划不推翻美食主线 / 节奏 / 交通偏好，只修冲突 |
+
+装配层 `trip_service` 再次校验：池外 ID、重复 `day_index`、间距等，拒绝非法草稿。
+
+### 3. POI-ID 锚定（反幻觉）
+
+动态 Planner **协议级**只交 ID；名称、地址、坐标、图片由服务层按候选池回填。结果页点位文案明确「来自当前城市的高德 POI 候选池」。评测黄金集 / live 可断言 `forbid_invented_poi`。
+
+### 4. 偏好约束落地（不只写进 Prompt）
+
+`trip_preference.py` → `PreferenceConstraints`：两景点密度、看海/日出日程、本地菜、避网红等进入 **打分与 force/forbid 装配**。未提看海时不封杀滨海点。
+
+### 5. 网页主题证据进排序
+
+`web_preference_signals.py`：按主题检索 → 地名打标 → `pool.web_signals` → 改选点权重（避网红、本地菜、景观、亲子、清静等）。搜索可 Redis 缓存。
+
+### 6. curated RAG 工程化
+
+Rewrite（LLM/规则）→ Embedding → Hybrid（向量+BM25 RRF）→ 噪声过滤 → Cross-encoder Rerank（可缓存）→ 目的地隔离 → Planner。质量门禁与知识版本见后文。
+
+### 7. 智能调整
+
+结果页自然语言 / 快捷语 → `edit_trip`：可换点（如避海）、改密度；已绑定 POI 时软改说明；预算结构与日期可保留。
+
+### 8. 可观测与评测
+
+- 规划中：SSE（phase / tool / **verify_retry** / steer / HITL）
+- 知识：指纹版本、发布门禁、快照回滚
+- Eval Hub：`gate` / `quality` / `effect`；`/ops` 趋势与漂移
+
+### 9. 缓存与持久化
+
+Redis：天气 / 地图 / RAG / Rerank / 网页搜索（可关、可降级）。  
+SQLite：用户主动保存的行程（历史页）。
 
 ---
 
@@ -214,8 +317,9 @@ python scripts/run_eval_hub.py --profile full
 | 偏好约束落地 | `PreferenceConstraints`：两景点密度、看海/日出排哪几天、本地菜、避网红 → 打分与装配 |
 | 网页主题证据 | `viral/local/landscape/family/quiet` 等分直接改排序与换点 |
 | 多阶段 Agent | Research → Plan → Verify；工具次数可控；前端 SSE 展示 |
+| **回环重规划** | Verify 失败发 `VERIFY_RETRY`：按 POI ID 去重，从候选池换点；不够则「小吃街自由拼吃」+ notes |
 | 智能调整 | 自然语言改某一天；「不想看海」换点；结果页快捷语 |
-| 前端可视化 | 城市氛围 Hero、六城图卡、结果 Hero、历史氛围图 |
+| 前端可视化 | 真机截图级：Hero、六城图卡、结果地图点位、历史列表 |
 | RAG 工程化 | Hybrid + Rewrite + Cross-encoder + 目的地隔离 + Redis |
 | 知识中台 | 指纹版本、Chroma 快照、`published` / `gate_failed`、回滚 |
 | 评测中台 | Eval Hub `gate` / `quality` / `effect`；报告带 `knowledge_version` + git sha |
@@ -512,12 +616,13 @@ curl "http://127.0.0.1:8000/ops/eval/trend?limit=30"
 | 偏好约束 + 网页证据 | ✅ | 进打分与装配 |
 | 智能调整 | ✅ | 含避海换点与快捷语 |
 | 前端可视化（Hero/图卡） | ✅ | 规划/结果/历史 |
+| Verify 回环重规划（POI 去重） | ✅ | `VERIFY_RETRY` + 候选池替换 / notes 降级 |
 | Redis 五类缓存 | ✅ | 命中率看板 ⏳ |
 | 知识版本门禁 | ✅ | ingest → published / 回滚 |
 | Eval Hub + `/ops` | ✅ | gate/quality/effect |
 | 历史 / 导出 / Docker | ✅ | — |
+| README 真机截图 | ✅ | 规划/结果/调整/点位/历史 |
 | 大规模多城基准 | ⏳ | 可扩展 |
-| README 真机全页截图 | ⏳ | 可用 `#demo-result` 自截替换 |
 
 ---
 
