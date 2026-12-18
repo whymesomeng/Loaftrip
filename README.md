@@ -30,6 +30,8 @@ Loaftrip 面向中文旅行场景：用户在前端填写目的地、日期、�
 - [效果展示（真机运行结果）](#效果展示真机运行结果)
 - [前端页面说明](#前端页面说明)
 - [核心技术详解](#核心技术详解)
+- [Agent Harness（会话运行时）](#agent-harness会话运行时)
+- [意图识别](#意图识别)
 - [当前指标速览](#当前指标速览)
 - [检索质量指标与优化轨迹](#检索质量指标与优化轨迹)
 - [项目亮点](#项目亮点)
@@ -272,23 +274,179 @@ Verify    check_itinerary_constraints（确定性）
 
 前端：`Result.vue` 下拉选天 + textarea +「不想看海 / 节奏更轻松 / 当地特色菜」。
 
-### 9. Token、SSE 与会话控制
+### 9. Token 分项
 
-- Token：Rewrite / Embedding / Rerank / Planner **分项累计**，终端与行程字段可观测  
-- SSE：规划全程事件流；支持 **steer** 中途纠偏、**HITL** 确认敏感工具、取消会话  
-- 工具策略：`ToolPolicy` 限制 `web_search` / `resolve` / `fact_check` 等次数，防止空转  
+Rewrite / Embedding / Rerank / Planner **分项累计**，终端打印并写入行程 `token_usage`；会话结束事件可带总量。
 
 ### 10. 缓存、持久化、评测、运维（摘要）
 
 | 能力 | 技术 |
 | --- | --- |
 | 缓存 | Redis：天气 / 地图 / RAG / Rerank / 网页搜索；关或挂掉则跳过 |
-| 用户数据 | SQLite 保存完整行程 → 历史页 |
+| 用户行程 | SQLite → 历史页 |
+| Agent 会话 | SQLite `AgentSessionRecord` + 内存 recorder（见 Harness） |
 | 评测 | Eval Hub：`gate` / `quality` / `effect` / `full` |
 | 知识 | 指纹版本 → quality → `published`/`gate_failed` + Chroma 快照回滚 |
 | 运维 | `/ops/summary`、`/ops/eval/trend`、知识版本与回滚 API |
 
-细节见后文对应专章。
+会话级记忆 / 压缩 / 读写 / HITL / steer 见下一节 **Agent Harness**；用户偏好语义见 **意图识别**。
+
+---
+
+## Agent Harness（会话运行时）
+
+「Harness」指包住 LLM 的运行时：**会话生命周期、事件记忆、上下文压缩、工具权限与人机确认、中途纠偏、取消、以及各类读写落盘**。本仓库对应 `AgentLoop` + `AgentSessionRecorder` + `ContextPolicy` + `ToolPolicy` +（动态）`MultiPhaseOrchestrator`。
+
+### 总览
+
+```text
+HTTP/SSE 打开会话 (sess_*)
+    → AgentSessionRecorder 注册（内存 + SQLite）
+    → AgentLoop 多轮：读消息 →（可选压缩）→ 调模型 → 工具读写
+         ├─ ToolPolicy：auto / confirm(HITL) / deny + 次数上限
+         ├─ drain_steers：注入「中途纠偏」用户消息
+         ├─ ContextPolicy：L1～L4 压缩（完整内容先落盘）
+         └─ emit 事件 → SSE 前端 + SQLite events_json
+    → Research/Plan/Verify 阶段切换（dynamic）
+         └─ VERIFY_RETRY：校验失败回环，feedback 回写 Plan
+    → complete / fail / cancel → 注销 live recorder
+```
+
+| 组件 | 路径 | 职责 |
+| --- | --- | --- |
+| `AgentLoop` | `agents/agent_loop.py` | 工具循环、steer、压缩触发、submit_gate |
+| `ContextPolicy` | `agents/context_policy.py` | 四层上下文压缩 + 归档落盘 |
+| `ToolPolicy` | `agents/tool_policy.py` | 工具白名单、次数、是否需确认 |
+| `AgentSessionRecorder` | `services/agent_session_service.py` | 会话记忆、SSE、steer 队列、HITL、取消 |
+| `MultiPhaseOrchestrator` | `agents/phases.py` | 阶段编排与 Verify 回环 |
+| `AgentEvent` | `agents/events.py` | 统一事件类型（含 `context_compacted` / `verify_retry`） |
+
+### 1. 「记忆」怎么做
+
+本项目没有单独的向量「长期记忆库」绑在 Agent 上；记忆分三层：
+
+| 层级 | 存什么 | 怎么读写 |
+| --- | --- | --- |
+| **会话工作记忆** | 当前 `messages[]`（system/user/assistant/tool） | Loop 每轮读写；压缩后仍保留头尾 + 归档指针 |
+| **会话事件记忆** | 有序 `AgentEvent` 列表 | `recorder.emit` 追加；同时写 SQLite `events_json`；`GET /trip/sessions/{id}` 可读回放 |
+| **归档外置记忆** | 被压缩掉的完整 observation / 中间历史 | `ContextPolicy.persist_blob` → `CONTEXT_ARCHIVE_DIR/{session_id}/`；消息里留 path，需要时可人工打开还原 |
+
+另外还有 **业务侧持久化**（不属于对话记忆，但同属读写）：
+
+- 用户行程 → SQLite（历史页）  
+- 知识切片 → Chroma + `knowledge_version`（可回滚快照）  
+- Redis → 天气/地图/RAG/Rerank/搜索缓存  
+
+规划中途纠偏 **steer** 也是一种「外置短期记忆」：前端 `POST` 写入 `recorder` 的队列，Loop 在轮次间隙 `drain_steers()` 注入为 user 消息：
+
+```text
+【中途纠偏 / steer】请优先满足以下新要求，…
+```
+
+### 2. 上下文压缩怎么做（四层）
+
+实现：`ContextPolicy.compact_messages`（对齐「大数据落盘 → 裁剪 → 缩短 → LLM 摘要」思路）。  
+触发点：`AgentLoop` 在调用模型前压缩；若发生变化会发 `context_compacted` 事件（前端时间线可见「上下文已压缩」）。
+
+| 层 | 触发 | 行为 | 落盘 |
+| --- | --- | --- | --- |
+| **L1** | 单条工具 observation 超 `CONTEXT_OBSERVATION_CHAR_LIMIT` | 全文写入 `observation_*.json`，返回截断文本 + path 标记 | 是 |
+| **L2** | 消息条数 ≥ `CONTEXT_MESSAGE_COUNT_TRIGGER` | 完整历史归档；保留 head + 最近若干条，中间用「归档标记」替换；目标条数 `CONTEXT_MESSAGE_COUNT_TARGET` | 是（`message_history_*`） |
+| **L3** | 总字符 > `CONTEXT_SOFT_CHAR_BUDGET` | 保护最近 N 条全文；更早长消息逐条缩短到约 80% 预算，正文换 `[L3 persisted path=…]` | 是（`message_shorten_*`） |
+| **L4** | 前三层后仍超预算且开启 `CONTEXT_LLM_SUMMARY_ENABLED` | 中间段调 LLM 做中文摘要；失败则硬占位，不阻断主链路 | 是（`llm_summary_source_*`） |
+
+要点：
+
+- **先写后裁**：压缩前尽量把完整内容落到 session 目录，避免「压没了不可追」  
+- L2 触发阈值与目标条数分离，避免每轮都归档  
+- L2/L4 会 **对齐 tool 消息窗口**，避免裁成「孤立 tool 结果、没有对应 assistant.tool_calls」  
+- 配置见 `.env.example`：`CONTEXT_*`  
+
+### 3. 「回滚」有哪些（别混）
+
+| 回滚类型 | 场景 | 做法 |
+| --- | --- | --- |
+| **Verify 回环重规划** | 行程草稿违反确定性约束（重复 POI 等） | 不丢会话；发 `VERIFY_RETRY`，把 feedback 注入下一轮 Plan，有限次重试（见核心技术 §3） |
+| **Submit gate 拒绝** | 未 web_search / fact_check 未过 / ID 出池 | `submit_gate` 返回拒绝原因，Loop 继续跑，相当于「本轮提交回滚」 |
+| **HITL 拒绝工具** | 用户点「拒绝」或超时/取消 | 该次工具不执行，记 `tool_denied`，会话可继续 |
+| **会话取消** | 前端取消 | `request_session_cancel` → 置位 cancel flag、拒绝挂起 HITL；Loop `should_cancel` 退出 |
+| **知识库回滚** | 发布质量门失败或人工回退 | `rollback_knowledge_version` / `POST /ops/knowledge/rollback`：恢复上一 `published` 的 **Chroma 快照**（与 Agent 会话无关） |
+
+没有「把 LLM 权重回滚」；对话侧靠 **归档 path + 事件日志** 可追溯，行程侧靠 **SQLite 历史版本（保存点）**。
+
+### 4. 读写操作怎么做
+
+#### 读（Read）
+
+| 读什么 | API / 模块 | 说明 |
+| --- | --- | --- |
+| 攻略片段 | `search_travel_guide` / `retriever` | curated；可走 Redis RAG/Rerank 缓存 |
+| 天气 | `get_weather_forecast` | 可缓存 |
+| 网页 | `web_search` | 可缓存；受 ToolPolicy 次数限制 |
+| 候选落地 | `resolve_place_to_candidate` | 把网页地名解析进池内 POI |
+| 会话回放 | `GET /trip/sessions/{session_id}` | 读 SQLite 中事件与状态 |
+| 历史行程 | `listTrips` / `getTripDetail` | 用户保存的 itinerary |
+| 压缩归档 | 本地 `CONTEXT_ARCHIVE_DIR` 文件 | 运维/调试按 path 打开 |
+
+#### 写（Write）
+
+| 写什么 | 怎么写 | 说明 |
+| --- | --- | --- |
+| 工具结果进上下文 | Loop 追加 `role=tool` | 超长先 L1 落盘再截断写入 |
+| 会话事件 | `recorder.emit` → SQLite | 每次事件同步 `_persist` |
+| 行程草稿提交 | `submit_itinerary` / `submit_dynamic_itinerary` | 过 gate 后由服务层装配 |
+| 用户保存行程 | `saveTrip` → SQLite | 历史页 |
+| Steer / HITL / Cancel | `POST` 会话控制接口 | 写队列或确认结果，不直接改行程文件 |
+| 知识入库/发布 | `ingest` / `publish_knowledge_gate` | 写 Chroma + version manifest + 可选 snapshot |
+
+工具执行还受 **ToolPolicy**：例如 `web_search` 默认 confirm 或限次、`fact_check`/`resolve` 有 max_calls，防止空转刷写。
+
+### 5. HITL、Steer、SSE（人机协同）
+
+| 能力 | 行为 |
+| --- | --- |
+| **HITL** | 需确认的工具先发 `tool_confirm_required`，阻塞等待；前端批准/拒绝；超时或取消视为拒绝 |
+| **Steer** | 生成中途可推送纠偏文本；下一轮（或工具间隙）注入 messages |
+| **SSE** | 规划流把 `AgentEvent` 推到前端时间线（含压缩、回环、工具起止） |
+| **Live 评测** | `_AutoApproveRecorder` 自动批准 HITL，避免无头卡住 |
+
+前端规划页：批准/拒绝按钮、纠偏输入框、取消按钮，对应上述控制面。
+
+---
+
+## 意图识别
+
+模块：`services/travel_intent.py`。  
+从用户 **偏好 Chip + 饮食 + 节奏 + 额外要求** 拼成 `intent_blob`，用意图表做触发词打分，得到主/次意图，并下发到 RAG、地图扩召回、网页搜索与评测断言。
+
+### 意图表（`INTENT_PROFILES`）
+
+| intent id | 典型触发 | 下游用途 |
+| --- | --- | --- |
+| `food` | 美食/小吃/火锅/夜市/吃货… | RAG/网页抬升餐饮词；地图扩搜美食街/特色餐厅 |
+| `sightseeing` | 日落/拍照/看海/海滩/自然… | 抬升景点/打卡；地图扩搜滨海/公园等 |
+| `family` | 亲子/带娃/研学… | 亲子景点/餐厅/酒店关键词 |
+| `culture` | 文化/古迹/古镇/博物馆… | 人文景点扩召回 |
+| `itinerary` | 行程/安排/几天… | 默认兜底 |
+
+`detect_intent_ids`：**按触发命中次数排序**（不是死板按表顺序），默认最多 2 个意图；主意图的 `rag_boost` 优先占满名额，避免「风景+美食」被 food 抢走导致景点语义被截断。
+
+输出：`TravelIntentResolution`（`intent_ids`、`primary_id`、`rag_boost`、`web_boost`、`map_keywords`、`match_any`）。
+
+### 意图如何接到各链路
+
+| 链路 | 用法 |
+| --- | --- |
+| **RAG Rewrite** | `rag_tool` 合并 `rag_boost`，检索更贴主题 |
+| **候选池** | `collect_city_candidate_pool` → `resolve_travel_intent` → 按 `map_keywords` **扩召回** → `prioritize_pool_by_intent` 重排 |
+| **网页搜索** | `web_search_tool` 按主意图加 `web_boost` 查询词 |
+| **动态 Planner Prompt** | 明示「识别意图：…（主意图=…），规划与选点必须优先满足」 |
+| **偏好/网页主题** | 与 `PreferenceConstraints`、`web_preference_signals` 互补：意图偏「主题类别」，偏好偏「日程/密度/避网红」等硬软约束 |
+| **评测** | `require_intent_match` 用 `match_any` 检查行程文本是否命中意图词 |
+
+说明：意图能提高复杂需求命中率，并提供可测断言；仍受地图候选覆盖与模型选点影响，**不是 100% SLA**。
+
+与真机的关系：规划页勾选「自然风景/拍照/美食」并写美食向备注时，天津 dynamic 会解析出对应意图，驱动扩召回与搜索；若 Verify 发现重复 POI，则走 Harness 的回环，而不是改意图表。
 
 ---
 
@@ -360,6 +518,8 @@ python scripts/run_eval_hub.py --profile full
 | 偏好约束落地 | `PreferenceConstraints`：两景点密度、看海/日出排哪几天、本地菜、避网红 → 打分与装配 |
 | 网页主题证据 | `viral/local/landscape/family/quiet` 等分直接改排序与换点 |
 | 多阶段 Agent | Research → Plan → Verify；工具次数可控；前端 SSE 展示 |
+| **Agent Harness** | 会话记忆（事件+归档）、四层上下文压缩、HITL/steer/取消、工具读写门禁 |
+| **意图识别** | `travel_intent`：food/sightseeing/family/culture… → RAG/地图/网页/Prompt/评测 |
 | **回环重规划** | Verify 失败发 `VERIFY_RETRY`：按 POI ID 去重，从候选池换点；不够则「小吃街自由拼吃」+ notes |
 | 智能调整 | 自然语言改某一天；「不想看海」换点；结果页快捷语 |
 | 前端可视化 | 真机截图级：Hero、六城图卡、结果地图点位、历史列表 |
