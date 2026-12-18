@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 
 import type { Itinerary } from "./types";
 import History from "./views/History.vue";
@@ -8,6 +8,76 @@ import Result from "./views/Result.vue";
 
 const currentView = ref<"home" | "result" | "history">("home");
 const latestItinerary = ref<Itinerary | null>(null);
+
+/** 仅用于本地预览 / README 截图：访问 #demo-result 可打开示例结果页 */
+const demoItinerary: Itinerary = {
+  trip_id: "demo-dali-3d",
+  destination: "大理",
+  summary: "大理三日慢游：古城漫步、洱海骑行与喜洲慢节奏。",
+  tips: ["注意防晒", "洱海生态廊道请遵守骑行规则", "尽量错峰入园"],
+  estimated_budget: 3200,
+  budget_breakdown: { tickets: 280, hotel: 1200, meals: 900, transport: 820 },
+  days: [
+    {
+      day_index: 1,
+      date: "2026-12-20",
+      theme: "古城初见",
+      spots: [
+        {
+          name: "大理古城",
+          description: "适合傍晚散步拍照",
+          address: "大理古城",
+          image_url: "/images/destinations/dali.jpg",
+        },
+      ],
+      meals: [{ name: "古城铜锅鱼", meal_type: "晚餐", address: "人民路附近" }],
+      hotel: { name: "古城精品民宿", address: "大理古城内" },
+      transport: [],
+      notes: ["晚上在人民路走走"],
+    },
+    {
+      day_index: 2,
+      date: "2026-12-21",
+      theme: "洱海风光",
+      spots: [
+        {
+          name: "洱海生态廊道",
+          description: "骑行看海",
+          address: "洱海生态廊道",
+          image_url: "/images/destinations/dali.jpg",
+        },
+      ],
+      meals: [{ name: "双廊海鲜", meal_type: "午餐", address: "双廊" }],
+      hotel: { name: "海景客栈", address: "才村码头附近" },
+      transport: [],
+      notes: ["避开正午暴晒"],
+    },
+    {
+      day_index: 3,
+      date: "2026-12-22",
+      theme: "喜洲慢节奏",
+      spots: [
+        {
+          name: "喜洲古镇",
+          description: "白族建筑与扎染",
+          address: "喜洲古镇",
+          image_url: "/images/destinations/dali.jpg",
+        },
+      ],
+      meals: [{ name: "喜洲粑粑", meal_type: "小吃", address: "喜洲古镇" }],
+      hotel: { name: "返程日", address: "-" },
+      transport: [],
+      notes: ["返程前买伴手礼"],
+    },
+  ],
+};
+
+onMounted(() => {
+  if (window.location.hash === "#demo-result") {
+    latestItinerary.value = demoItinerary;
+    currentView.value = "result";
+  }
+});
 
 function handleGenerated(itinerary: Itinerary) {
   latestItinerary.value = itinerary;

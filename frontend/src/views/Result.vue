@@ -33,6 +33,24 @@ const weatherError = ref("");
 const weather = ref<WeatherForecastResponse | null>(null);
 const failedImageKeys = ref(new Set<string>());
 
+const destinationImageMap: Record<string, string> = {
+  大理: "/images/destinations/dali.jpg",
+  北京: "/images/destinations/beijing.jpg",
+  成都: "/images/destinations/chengdu.jpg",
+  厦门: "/images/destinations/xiamen.jpg",
+  三亚: "/images/destinations/sanya.jpg",
+  西安: "/images/destinations/xian.jpg",
+};
+
+const resultHeroImage = computed(() => {
+  const city = props.itinerary?.destination?.trim() || "";
+  if (destinationImageMap[city]) {
+    return destinationImageMap[city];
+  }
+  const hit = Object.entries(destinationImageMap).find(([name]) => city.includes(name));
+  return hit?.[1] ?? "/images/destinations/default.jpg";
+});
+
 function formatShortDate(dateText?: string | null): string {
   if (!dateText) return "待定";
   const parts = dateText.split("-");
@@ -195,9 +213,23 @@ async function handleEdit() {
 
     <!-- 主内容 -->
     <div class="result-content">
+      <!-- 目的地氛围图 -->
+      <div class="result-hero">
+        <img class="result-hero__img" :src="resultHeroImage" :alt="`${itinerary.destination} 氛围图`" />
+        <div class="result-hero__mask" />
+        <div class="result-hero__copy">
+          <p class="result-hero__eyebrow">行程结果</p>
+          <h1 class="result-hero__title">{{ itinerary.destination }}旅行计划</h1>
+          <p class="result-hero__sub">
+            {{ itinerary.days[0]?.date || "待定" }} 至 {{ itinerary.days[itinerary.days.length - 1]?.date || "待定" }}
+            · {{ itinerary.days.length }} 天
+          </p>
+        </div>
+      </div>
+
       <!-- 行程概览 -->
       <div class="ios-card">
-        <h2 class="ios-card__title">{{ itinerary.destination }}旅行计划</h2>
+        <h2 class="ios-card__title">行程概览</h2>
         <div class="ios-info"><span class="ios-info__label">行程 ID</span><span>{{ itinerary.trip_id }}</span></div>
         <div class="ios-info"><span class="ios-info__label">日期</span><span>{{ itinerary.days[0]?.date || "待定" }} 至 {{ itinerary.days[itinerary.days.length - 1]?.date || "待定" }}</span></div>
         <p class="ios-summary">{{ itinerary.summary }}</p>
@@ -244,8 +276,9 @@ async function handleEdit() {
       </div>
 
       <!-- 智能调整 -->
-      <div class="ios-card ios-card--full">
+      <div class="ios-card ios-card--full edit-card">
         <div class="ios-card__header">智能调整行程</div>
+        <p class="edit-card__hint">用自然语言改某一天，例如「这一天不想看海和日出」或「下午再补一个本地菜馆」。</p>
         <div class="ios-edit-row">
           <select v-model="editScope" class="ios-select">
             <option v-for="day in itinerary.days" :key="day.day_index" :value="`day_${day.day_index}`">第{{ day.day_index }}天 · {{ day.theme || "" }}</option>
@@ -253,6 +286,11 @@ async function handleEdit() {
           <button class="ios-btn ios-btn--primary ios-btn--sm" :disabled="editing" @click="handleEdit">{{ editing ? "调整中..." : "智能调整" }}</button>
         </div>
         <textarea v-model="editInstruction" class="ios-textarea" rows="2" placeholder="例如：第二天轻松一点，不要安排太满。" />
+        <div class="edit-examples">
+          <button type="button" class="edit-example" @click="editInstruction = '这一天不想看海和日出'">不想看海</button>
+          <button type="button" class="edit-example" @click="editInstruction = '节奏更轻松，减少固定安排'">节奏更轻松</button>
+          <button type="button" class="edit-example" @click="editInstruction = '下午安排当地特色菜，避开网红店'">当地特色菜</button>
+        </div>
       </div>
 
       <!-- 按天花费 -->
@@ -383,6 +421,87 @@ async function handleEdit() {
   display: grid;
   grid-template-columns: 180px 1fr;
   gap: 16px;
+}
+
+.result-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  grid-column: 1 / -1;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.result-hero__img {
+  width: 100%;
+  height: 200px;
+  object-fit: cover;
+  display: block;
+}
+
+.result-hero__mask {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    rgba(28, 28, 30, 0.64) 0%,
+    rgba(28, 28, 30, 0.28) 58%,
+    rgba(28, 28, 30, 0.1) 100%
+  );
+}
+
+.result-hero__copy {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 18px;
+  color: #fff;
+}
+
+.result-hero__eyebrow {
+  margin: 0 0 6px;
+  font-size: 12px;
+  opacity: 0.9;
+}
+
+.result-hero__title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.result-hero__sub {
+  margin: 8px 0 0;
+  font-size: 14px;
+  opacity: 0.92;
+}
+
+.edit-card__hint {
+  margin: -4px 0 12px;
+  font-size: 13px;
+  color: #8e8e93;
+}
+
+.edit-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.edit-example {
+  border: 1px dashed #c7c7cc;
+  border-radius: 16px;
+  padding: 4px 12px;
+  background: #f9f9fb;
+  color: #636366;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.edit-example:hover {
+  border-color: #007aff;
+  color: #007aff;
+  background: #f0f7ff;
 }
 
 /* 侧边栏 */

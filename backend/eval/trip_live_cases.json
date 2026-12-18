@@ -1,0 +1,44 @@
+[
+  {
+    "id": "live_dali_3d",
+    "type": "curated",
+    "mode": "live",
+    "request": {
+      "destination": "大理",
+      "days": 3,
+      "travelers": 2,
+      "budget": 3500,
+      "preferences": ["自然风景", "美食"],
+      "pace": "轻松",
+      "special_notes": "希望有一天看洱海，节奏不要太赶。"
+    },
+    "expect": {
+      "day_count": 3,
+      "required_name_keywords_any": ["洱海", "古城", "喜洲", "双廊", "崇圣"],
+      "forbid_keywords": ["故宫", "宽窄巷子", "鼓浪屿"],
+      "must_use_tools": ["search_travel_guide"],
+      "max_prompt_tokens": 120000
+    }
+  },
+  {
+    "id": "live_beijing_2d",
+    "type": "curated",
+    "mode": "live",
+    "request": {
+      "destination": "北京",
+      "days": 2,
+      "travelers": 2,
+      "budget": 4000,
+      "preferences": ["历史文化", "美食"],
+      "pace": "适中",
+      "special_notes": "想去故宫，别安排太远的景点。"
+    },
+    "expect": {
+      "day_count": 2,
+      "required_name_keywords_any": ["故宫", "天安门", "长城", "颐和园", "景山"],
+      "forbid_keywords": ["洱海", "宽窄巷子", "鼓浪屿"],
+      "must_use_tools": ["search_travel_guide"],
+      "max_prompt_tokens": 120000
+    }
+  }
+]

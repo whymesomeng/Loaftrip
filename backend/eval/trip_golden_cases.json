@@ -1,0 +1,80 @@
+[
+  {
+    "id": "golden_curated_dali_3d",
+    "type": "curated",
+    "mode": "fixture",
+    "fixture": "curated_dali_3d.json",
+    "expect": {
+      "day_count": 3,
+      "required_name_keywords_any": ["大理古城", "洱海", "喜洲"],
+      "forbid_keywords": ["故宫", "宽窄巷子"],
+      "must_use_tools": ["search_travel_guide", "submit_itinerary"],
+      "require_session_end": true,
+      "max_prompt_tokens": 50000
+    }
+  },
+  {
+    "id": "golden_curated_beijing_2d",
+    "type": "curated",
+    "mode": "fixture",
+    "fixture": "curated_beijing_2d.json",
+    "expect": {
+      "day_count": 2,
+      "required_name_keywords_any": ["故宫", "长城"],
+      "forbid_keywords": ["洱海", "鼓浪屿"],
+      "must_use_tools": ["search_travel_guide", "submit_itinerary"],
+      "max_prompt_tokens": 50000
+    }
+  },
+  {
+    "id": "golden_curated_steer_budget",
+    "type": "curated",
+    "mode": "fixture",
+    "fixture": "steer_budget_reflected.json",
+    "expect": {
+      "day_count": 2,
+      "required_name_keywords_any": ["宽窄巷子", "锦城公园", "1800"],
+      "must_use_tools": ["search_travel_guide", "submit_itinerary"],
+      "max_prompt_tokens": 50000
+    }
+  },
+  {
+    "id": "golden_dynamic_shanghai_poi_guard",
+    "type": "dynamic",
+    "mode": "fixture",
+    "fixture": "dynamic_shanghai_poi_guard.json",
+    "expect": {
+      "day_count": 2,
+      "forbid_invented_poi": true,
+      "required_phases": ["research", "plan", "verify"],
+      "must_use_tools": ["web_search", "submit_dynamic_itinerary"],
+      "max_prompt_tokens": 80000
+    }
+  },
+  {
+    "id": "golden_dynamic_verify_retry",
+    "type": "dynamic",
+    "mode": "fixture",
+    "fixture": "dynamic_verify_retry_visible.json",
+    "expect": {
+      "day_count": 2,
+      "forbid_invented_poi": true,
+      "required_phases": ["research", "plan", "verify"],
+      "must_use_tools": ["submit_dynamic_itinerary"],
+      "max_prompt_tokens": 100000
+    }
+  },
+  {
+    "id": "golden_dynamic_tips_list",
+    "type": "dynamic",
+    "mode": "fixture",
+    "fixture": "tips_must_be_list.json",
+    "expect": {
+      "day_count": 2,
+      "forbid_invented_poi": true,
+      "required_phases": ["research", "plan", "verify"],
+      "must_use_tools": ["submit_dynamic_itinerary"],
+      "max_prompt_tokens": 80000
+    }
+  }
+]

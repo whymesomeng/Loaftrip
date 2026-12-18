@@ -1,0 +1,129 @@
+{
+  "generated_at": "2026-12-18T05:41:14.212697+00:00",
+  "summary": {
+    "total": 2,
+    "passed": 2,
+    "failed": 0,
+    "pass_rate": 1.0,
+    "failed_ids": [],
+    "avg_latency_ms": 60717.4
+  },
+  "results": [
+    {
+      "id": "live_dali_3d",
+      "type": "curated",
+      "passed": true,
+      "checks": [
+        {
+          "name": "has_itinerary",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "day_count",
+          "ok": true,
+          "detail": "expected=3, actual=3"
+        },
+        {
+          "name": "required_name_keywords_any",
+          "ok": true,
+          "detail": "need any of ['洱海', '古城', '喜洲', '双廊', '崇圣']"
+        },
+        {
+          "name": "forbid_keywords",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "must_use_tools",
+          "ok": true,
+          "detail": "missing=[]; seen=['get_weather_forecast', 'search_travel_guide', 'submit_itinerary']"
+        },
+        {
+          "name": "max_prompt_tokens",
+          "ok": true,
+          "detail": "prompt_tokens=10126, limit=120000"
+        },
+        {
+          "name": "require_tool_events",
+          "ok": true,
+          "detail": "types=['enrich_progress', 'session_end', 'session_start', 'submit_accepted', 'tool_execution_end', 'tool_execution_start', 'turn_end', 'turn_start']"
+        },
+        {
+          "name": "tips_is_list",
+          "ok": true,
+          "detail": "type=list"
+        }
+      ],
+      "latency_ms": 43920.9,
+      "destination_resolved": "大理",
+      "coverage_tier": "curated",
+      "mode": "live"
+    },
+    {
+      "id": "live_beijing_2d",
+      "type": "curated",
+      "passed": true,
+      "checks": [
+        {
+          "name": "has_itinerary",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "day_count",
+          "ok": true,
+          "detail": "expected=2, actual=2"
+        },
+        {
+          "name": "required_name_keywords_any",
+          "ok": true,
+          "detail": "need any of ['故宫', '天安门', '长城', '颐和园', '景山']"
+        },
+        {
+          "name": "forbid_keywords",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "must_use_tools",
+          "ok": true,
+          "detail": "missing=[]; seen=['get_weather_forecast', 'search_travel_guide', 'submit_itinerary']"
+        },
+        {
+          "name": "max_prompt_tokens",
+          "ok": true,
+          "detail": "prompt_tokens=20846, limit=120000"
+        },
+        {
+          "name": "require_tool_events",
+          "ok": true,
+          "detail": "types=['enrich_progress', 'session_end', 'session_start', 'submit_accepted', 'tool_execution_end', 'tool_execution_start', 'turn_end', 'turn_start']"
+        },
+        {
+          "name": "tips_is_list",
+          "ok": true,
+          "detail": "type=list"
+        }
+      ],
+      "latency_ms": 77513.8,
+      "destination_resolved": "北京",
+      "coverage_tier": "curated",
+      "mode": "live"
+    }
+  ],
+  "passed": true,
+  "error": null,
+  "report_kind": "trip_live",
+  "profile": "full",
+  "knowledge_version": {
+    "version_id": "008d334df84d",
+    "content_hash": "008d334df84df3791d7e2587fe5a9be9d900b75f07687dbcc4ef515a6101bd99",
+    "embedding_model": "qwen3.7-text-embedding-flash",
+    "chunk_count": 79,
+    "ingested_at": "2026-12-11T06:39:47.674223+00:00",
+    "status": "published",
+    "source": "manifest"
+  },
+  "git_sha": "1c31fec"
+}

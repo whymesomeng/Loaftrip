@@ -21,18 +21,45 @@ const emit = defineEmits<{
 }>();
 
 const preferenceOptions = [
-  "自然风景",
-  "拍照",
-  "美食",
-  "古镇",
-  "休闲",
+  { label: "自然风景", icon: "🏞️" },
+  { label: "拍照", icon: "📷" },
+  { label: "美食", icon: "🍜" },
+  { label: "古镇", icon: "🏘️" },
+  { label: "休闲", icon: "☕" },
 ];
 
 const dietaryOptions = [
-  "少辣",
-  "不吃香菜",
-  "不吃葱",
+  { label: "少辣", icon: "🌶️" },
+  { label: "不吃香菜", icon: "🌿" },
+  { label: "不吃葱", icon: "🧅" },
 ];
+
+const destinationGallery = [
+  { name: "大理", blurb: "洱海 · 古城", image: "/images/destinations/dali.jpg" },
+  { name: "北京", blurb: "故宫 · 长城", image: "/images/destinations/beijing.jpg" },
+  { name: "成都", blurb: "宽窄 · 慢生活", image: "/images/destinations/chengdu.jpg" },
+  { name: "厦门", blurb: "鼓浪屿 · 海风", image: "/images/destinations/xiamen.jpg" },
+  { name: "三亚", blurb: "海滩 · 度假", image: "/images/destinations/sanya.jpg" },
+  { name: "西安", blurb: "城墙 · 古迹", image: "/images/destinations/xian.jpg" },
+];
+
+const noteHints = [
+  "一天两个景点",
+  "第三天看海",
+  "要当地特色菜",
+  "避开网红店",
+];
+
+const destinationImageMap: Record<string, string> = {
+  大理: "/images/destinations/dali.jpg",
+  北京: "/images/destinations/beijing.jpg",
+  成都: "/images/destinations/chengdu.jpg",
+  厦门: "/images/destinations/xiamen.jpg",
+  三亚: "/images/destinations/sanya.jpg",
+  西安: "/images/destinations/xian.jpg",
+};
+
+const defaultDestinationImage = "/images/destinations/default.jpg";
 
 function formatDate(date: Date): string {
   const y = date.getFullYear();
@@ -76,6 +103,27 @@ const dayCount = computed(() => {
   const diff = end.getTime() - start.getTime();
   return Number.isNaN(diff) ? 0 : Math.max(Math.floor(diff / 86400000) + 1, 0);
 });
+
+const heroImage = computed(() => {
+  const city = formState.destination.trim();
+  if (destinationImageMap[city]) {
+    return destinationImageMap[city];
+  }
+  const hit = Object.entries(destinationImageMap).find(([name]) => city.includes(name));
+  return hit?.[1] ?? defaultDestinationImage;
+});
+
+function selectDestination(name: string) {
+  formState.destination = name;
+}
+
+function appendNoteHint(hint: string) {
+  const current = formState.notes.trim();
+  if (current.includes(hint)) {
+    return;
+  }
+  formState.notes = current ? `${current}；${hint}` : hint;
+}
 
 function togglePreference(list: string[], value: string) {
   const idx = list.indexOf(value);
@@ -291,6 +339,43 @@ async function handleSubmit() {
 
 <template>
   <section class="home-page">
+    <!-- 顶部氛围图 -->
+    <div class="home-hero">
+      <img class="home-hero__img" :src="heroImage" :alt="`${formState.destination || '旅行'} 氛围图`" />
+      <div class="home-hero__mask" />
+      <div class="home-hero__copy">
+        <p class="home-hero__eyebrow">智能旅行助手</p>
+        <h1 class="home-hero__title">{{ formState.destination || "选择目的地" }}之旅</h1>
+        <p class="home-hero__sub">
+          {{ dayCount > 0 ? `${dayCount} 天 · ${formState.travelers} 人 · ${formState.pace}` : "填写日期后自动计算行程天数" }}
+        </p>
+      </div>
+    </div>
+
+    <!-- 热门目的地图卡 -->
+    <div class="ios-card gallery-card">
+      <div class="ios-card__header">
+        <span class="ios-card__icon">🗺️</span>
+        <span class="ios-card__title">热门目的地</span>
+      </div>
+      <div class="dest-gallery">
+        <button
+          v-for="item in destinationGallery"
+          :key="item.name"
+          type="button"
+          :class="['dest-card', { 'dest-card--active': formState.destination === item.name }]"
+          @click="selectDestination(item.name)"
+        >
+          <img class="dest-card__img" :src="item.image" :alt="item.name" loading="lazy" />
+          <span class="dest-card__mask" />
+          <span class="dest-card__meta">
+            <span class="dest-card__name">{{ item.name }}</span>
+            <span class="dest-card__blurb">{{ item.blurb }}</span>
+          </span>
+        </button>
+      </div>
+    </div>
+
     <!-- 目的地与日期 -->
     <div class="ios-card">
       <div class="ios-card__header">
@@ -301,18 +386,18 @@ async function handleSubmit() {
       <div class="ios-form-row">
         <div class="ios-field ios-field--full">
           <label class="ios-label">目的地城市</label>
-          <input v-model="formState.destination" class="ios-input" placeholder="请输入目的地" />
+          <input v-model="formState.destination" class="ios-input" placeholder="请输入目的地，或点选上方图卡" />
         </div>
       </div>
 
       <div class="ios-form-row ios-form-row--3col">
         <div class="ios-field">
           <label class="ios-label">开始日期</label>
-          <input v-model="formState.startDate" class="ios-input" />
+          <input v-model="formState.startDate" type="date" class="ios-input" />
         </div>
         <div class="ios-field">
           <label class="ios-label">结束日期</label>
-          <input v-model="formState.endDate" class="ios-input" />
+          <input v-model="formState.endDate" type="date" class="ios-input" />
         </div>
         <div class="ios-field">
           <label class="ios-label">人数</label>
@@ -383,11 +468,13 @@ async function handleSubmit() {
         <div class="ios-chips">
           <button
             v-for="opt in preferenceOptions"
-            :key="opt"
-            :class="['ios-chip', { 'ios-chip--active': formState.preferences.includes(opt) }]"
-            @click="togglePreference(formState.preferences, opt)"
+            :key="opt.label"
+            type="button"
+            :class="['ios-chip', { 'ios-chip--active': formState.preferences.includes(opt.label) }]"
+            @click="togglePreference(formState.preferences, opt.label)"
           >
-            {{ opt }}
+            <span class="ios-chip__icon">{{ opt.icon }}</span>
+            {{ opt.label }}
           </button>
         </div>
       </div>
@@ -397,11 +484,13 @@ async function handleSubmit() {
         <div class="ios-chips">
           <button
             v-for="opt in dietaryOptions"
-            :key="opt"
-            :class="['ios-chip', { 'ios-chip--active': formState.dietaryPreferences.includes(opt) }]"
-            @click="togglePreference(formState.dietaryPreferences, opt)"
+            :key="opt.label"
+            type="button"
+            :class="['ios-chip', { 'ios-chip--active': formState.dietaryPreferences.includes(opt.label) }]"
+            @click="togglePreference(formState.dietaryPreferences, opt.label)"
           >
-            {{ opt }}
+            <span class="ios-chip__icon">{{ opt.icon }}</span>
+            {{ opt.label }}
           </button>
         </div>
       </div>
@@ -412,6 +501,17 @@ async function handleSubmit() {
       <div class="ios-card__header">
         <span class="ios-card__icon">💬</span>
         <span class="ios-card__title">额外要求</span>
+      </div>
+      <div class="note-hints">
+        <button
+          v-for="hint in noteHints"
+          :key="hint"
+          type="button"
+          class="note-hint"
+          @click="appendNoteHint(hint)"
+        >
+          {{ hint }}
+        </button>
       </div>
       <textarea
         v-model="formState.notes"
@@ -522,6 +622,153 @@ async function handleSubmit() {
 .home-page {
   display: grid;
   gap: 12px;
+}
+
+.home-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  min-height: 200px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.home-hero__img {
+  width: 100%;
+  height: 220px;
+  object-fit: cover;
+  display: block;
+}
+
+.home-hero__mask {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    120deg,
+    rgba(28, 28, 30, 0.62) 0%,
+    rgba(28, 28, 30, 0.28) 55%,
+    rgba(28, 28, 30, 0.12) 100%
+  );
+}
+
+.home-hero__copy {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 18px;
+  color: #ffffff;
+}
+
+.home-hero__eyebrow {
+  margin: 0 0 6px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  opacity: 0.9;
+}
+
+.home-hero__title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.home-hero__sub {
+  margin: 8px 0 0;
+  font-size: 14px;
+  opacity: 0.92;
+}
+
+.dest-gallery {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dest-card {
+  position: relative;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  overflow: hidden;
+  padding: 0;
+  height: 110px;
+  cursor: pointer;
+  background: #f2f2f7;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.dest-card:hover {
+  transform: translateY(-2px);
+}
+
+.dest-card:active {
+  transform: scale(0.98);
+}
+
+.dest-card--active {
+  border-color: #007aff;
+  box-shadow: 0 0 0 2px rgba(0, 122, 255, 0.2);
+}
+
+.dest-card__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.dest-card__mask {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.08));
+}
+
+.dest-card__meta {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: #fff;
+  text-align: left;
+}
+
+.dest-card__name {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.dest-card__blurb {
+  font-size: 11px;
+  opacity: 0.9;
+}
+
+.note-hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.note-hint {
+  border: 1px dashed #c7c7cc;
+  border-radius: 16px;
+  padding: 4px 12px;
+  background: #f9f9fb;
+  color: #636366;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.note-hint:hover {
+  border-color: #007aff;
+  color: #007aff;
+  background: #f0f7ff;
+}
+
+.ios-chip__icon {
+  margin-right: 4px;
 }
 
 /* iOS 卡片 */
@@ -796,9 +1043,27 @@ async function handleSubmit() {
   min-width: 180px;
 }
 
+@media (max-width: 960px) {
+  .dest-gallery {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 768px) {
   .ios-form-row--3col {
     grid-template-columns: 1fr;
+  }
+
+  .home-hero__img {
+    height: 180px;
+  }
+
+  .home-hero__title {
+    font-size: 22px;
+  }
+
+  .dest-gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

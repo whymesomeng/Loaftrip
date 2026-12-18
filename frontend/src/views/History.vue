@@ -69,6 +69,16 @@ watch(() => props.active, (active) => {
 
 <template>
   <section class="history-page">
+    <div class="history-hero">
+      <img class="history-hero__img" src="/images/destinations/default.jpg" alt="历史行程氛围图" />
+      <div class="history-hero__mask" />
+      <div class="history-hero__copy">
+        <p class="history-hero__eyebrow">历史</p>
+        <h1 class="history-hero__title">已保存的行程</h1>
+        <p class="history-hero__sub">从数据库回看、打开或删除旅行计划</p>
+      </div>
+    </div>
+
     <!-- 头部 -->
     <div class="ios-card history-header">
       <div>
@@ -104,6 +114,52 @@ watch(() => props.active, (active) => {
 .history-page {
   display: grid;
   gap: 12px;
+}
+
+.history-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.history-hero__img {
+  width: 100%;
+  height: 160px;
+  object-fit: cover;
+  display: block;
+}
+
+.history-hero__mask {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, rgba(28, 28, 30, 0.62), rgba(28, 28, 30, 0.2));
+}
+
+.history-hero__copy {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 16px;
+  color: #fff;
+}
+
+.history-hero__eyebrow {
+  margin: 0 0 4px;
+  font-size: 12px;
+  opacity: 0.9;
+}
+
+.history-hero__title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.history-hero__sub {
+  margin: 6px 0 0;
+  font-size: 13px;
+  opacity: 0.92;
 }
 
 /* 头部 */

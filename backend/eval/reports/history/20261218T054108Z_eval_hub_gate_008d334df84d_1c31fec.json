@@ -1,0 +1,332 @@
+{
+  "generated_at": "2026-12-18T05:41:07.040749+00:00",
+  "profile": "gate",
+  "layers_requested": [
+    "rag_structure",
+    "trip_golden"
+  ],
+  "passed": true,
+  "layers": {
+    "rag_structure": {
+      "layer_id": "rag_structure",
+      "passed": true,
+      "skipped": false,
+      "skip_reason": null,
+      "error": null,
+      "summary": {
+        "exit_code": 0,
+        "output_tail": "....                                                                     [100%]\n4 passed in 0.54s\n"
+      },
+      "results": []
+    },
+    "trip_golden": {
+      "layer_id": "trip_golden",
+      "passed": true,
+      "skipped": false,
+      "skip_reason": null,
+      "error": null,
+      "summary": {
+        "total": 6,
+        "passed": 6,
+        "failed": 0,
+        "pass_rate": 1.0,
+        "failed_ids": []
+      },
+      "results": [
+        {
+          "id": "golden_curated_dali_3d",
+          "type": "curated",
+          "passed": true,
+          "checks": [
+            {
+              "name": "has_itinerary",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "day_count",
+              "ok": true,
+              "detail": "expected=3, actual=3"
+            },
+            {
+              "name": "required_name_keywords_any",
+              "ok": true,
+              "detail": "need any of ['大理古城', '洱海', '喜洲']"
+            },
+            {
+              "name": "forbid_keywords",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "must_use_tools",
+              "ok": true,
+              "detail": "missing=[]; seen=['search_travel_guide', 'submit_itinerary']"
+            },
+            {
+              "name": "max_prompt_tokens",
+              "ok": true,
+              "detail": "prompt_tokens=12000, limit=50000"
+            },
+            {
+              "name": "require_tool_events",
+              "ok": true,
+              "detail": "types=['session_end', 'session_start', 'submit_accepted', 'tool_execution_end', 'tool_execution_start']"
+            },
+            {
+              "name": "require_session_end",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "tips_is_list",
+              "ok": true,
+              "detail": "type=list"
+            }
+          ]
+        },
+        {
+          "id": "golden_curated_beijing_2d",
+          "type": "curated",
+          "passed": true,
+          "checks": [
+            {
+              "name": "has_itinerary",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "day_count",
+              "ok": true,
+              "detail": "expected=2, actual=2"
+            },
+            {
+              "name": "required_name_keywords_any",
+              "ok": true,
+              "detail": "need any of ['故宫', '长城']"
+            },
+            {
+              "name": "forbid_keywords",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "must_use_tools",
+              "ok": true,
+              "detail": "missing=[]; seen=['search_travel_guide', 'submit_itinerary']"
+            },
+            {
+              "name": "max_prompt_tokens",
+              "ok": true,
+              "detail": "prompt_tokens=9000, limit=50000"
+            },
+            {
+              "name": "require_tool_events",
+              "ok": true,
+              "detail": "types=['submit_accepted', 'tool_execution_end', 'tool_execution_start']"
+            },
+            {
+              "name": "tips_is_list",
+              "ok": true,
+              "detail": "type=list"
+            }
+          ]
+        },
+        {
+          "id": "golden_curated_steer_budget",
+          "type": "curated",
+          "passed": true,
+          "checks": [
+            {
+              "name": "has_itinerary",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "day_count",
+              "ok": true,
+              "detail": "expected=2, actual=2"
+            },
+            {
+              "name": "required_name_keywords_any",
+              "ok": true,
+              "detail": "need any of ['宽窄巷子', '锦城公园', '1800']"
+            },
+            {
+              "name": "must_use_tools",
+              "ok": true,
+              "detail": "missing=[]; seen=['search_travel_guide', 'submit_itinerary']"
+            },
+            {
+              "name": "max_prompt_tokens",
+              "ok": true,
+              "detail": "prompt_tokens=11000, limit=50000"
+            },
+            {
+              "name": "require_tool_events",
+              "ok": true,
+              "detail": "types=['steer_received', 'submit_accepted', 'tool_execution_end', 'tool_execution_start']"
+            },
+            {
+              "name": "tips_is_list",
+              "ok": true,
+              "detail": "type=list"
+            }
+          ]
+        },
+        {
+          "id": "golden_dynamic_shanghai_poi_guard",
+          "type": "dynamic",
+          "passed": true,
+          "checks": [
+            {
+              "name": "has_itinerary",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "day_count",
+              "ok": true,
+              "detail": "expected=2, actual=2"
+            },
+            {
+              "name": "forbid_invented_poi",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "must_use_tools",
+              "ok": true,
+              "detail": "missing=[]; seen=['submit_dynamic_itinerary', 'web_search']"
+            },
+            {
+              "name": "required_phases",
+              "ok": true,
+              "detail": "expected_order=['research', 'plan', 'verify'], actual=['research', 'plan', 'verify']"
+            },
+            {
+              "name": "max_prompt_tokens",
+              "ok": true,
+              "detail": "prompt_tokens=42000, limit=80000"
+            },
+            {
+              "name": "require_tool_events",
+              "ok": true,
+              "detail": "types=['phase_end', 'phase_start', 'submit_accepted', 'tool_execution_end', 'tool_execution_start']"
+            },
+            {
+              "name": "tips_is_list",
+              "ok": true,
+              "detail": "type=list"
+            }
+          ]
+        },
+        {
+          "id": "golden_dynamic_verify_retry",
+          "type": "dynamic",
+          "passed": true,
+          "checks": [
+            {
+              "name": "has_itinerary",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "day_count",
+              "ok": true,
+              "detail": "expected=2, actual=2"
+            },
+            {
+              "name": "forbid_invented_poi",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "must_use_tools",
+              "ok": true,
+              "detail": "missing=[]; seen=['submit_dynamic_itinerary']"
+            },
+            {
+              "name": "required_phases",
+              "ok": true,
+              "detail": "expected_order=['research', 'plan', 'verify'], actual=['research', 'plan', 'verify', 'plan', 'verify']"
+            },
+            {
+              "name": "max_prompt_tokens",
+              "ok": true,
+              "detail": "prompt_tokens=68000, limit=100000"
+            },
+            {
+              "name": "require_tool_events",
+              "ok": true,
+              "detail": "types=['phase_end', 'phase_start', 'submit_accepted', 'verify_retry']"
+            },
+            {
+              "name": "tips_is_list",
+              "ok": true,
+              "detail": "type=list"
+            }
+          ]
+        },
+        {
+          "id": "golden_dynamic_tips_list",
+          "type": "dynamic",
+          "passed": true,
+          "checks": [
+            {
+              "name": "has_itinerary",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "day_count",
+              "ok": true,
+              "detail": "expected=2, actual=2"
+            },
+            {
+              "name": "forbid_invented_poi",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "must_use_tools",
+              "ok": true,
+              "detail": "missing=[]; seen=['submit_dynamic_itinerary']"
+            },
+            {
+              "name": "required_phases",
+              "ok": true,
+              "detail": "expected_order=['research', 'plan', 'verify'], actual=['research', 'plan', 'verify']"
+            },
+            {
+              "name": "max_prompt_tokens",
+              "ok": true,
+              "detail": "prompt_tokens=35000, limit=80000"
+            },
+            {
+              "name": "require_tool_events",
+              "ok": true,
+              "detail": "types=['phase_start', 'submit_accepted']"
+            },
+            {
+              "name": "tips_is_list",
+              "ok": true,
+              "detail": "type=list"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "report_kind": "eval_hub",
+  "knowledge_version": {
+    "version_id": "008d334df84d",
+    "content_hash": "008d334df84df3791d7e2587fe5a9be9d900b75f07687dbcc4ef515a6101bd99",
+    "embedding_model": "qwen3.7-text-embedding-flash",
+    "chunk_count": 79,
+    "ingested_at": "2026-12-11T06:39:47.674223+00:00",
+    "status": "published",
+    "source": "manifest"
+  },
+  "git_sha": "1c31fec"
+}

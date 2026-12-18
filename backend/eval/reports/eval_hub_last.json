@@ -1,11 +1,324 @@
 {
-  "generated_at": "2026-12-11T07:15:03.639468+00:00",
-  "profile": "quality",
+  "generated_at": "2026-12-18T05:41:14.212697+00:00",
+  "profile": "full",
   "layers_requested": [
-    "rag_retrieval"
+    "rag_structure",
+    "trip_golden",
+    "rag_retrieval",
+    "trip_live"
   ],
   "passed": true,
   "layers": {
+    "rag_structure": {
+      "layer_id": "rag_structure",
+      "passed": true,
+      "skipped": false,
+      "skip_reason": null,
+      "error": null,
+      "summary": {
+        "exit_code": 0,
+        "output_tail": "....                                                                     [100%]\n4 passed in 0.54s\n"
+      },
+      "results": []
+    },
+    "trip_golden": {
+      "layer_id": "trip_golden",
+      "passed": true,
+      "skipped": false,
+      "skip_reason": null,
+      "error": null,
+      "summary": {
+        "total": 6,
+        "passed": 6,
+        "failed": 0,
+        "pass_rate": 1.0,
+        "failed_ids": []
+      },
+      "results": [
+        {
+          "id": "golden_curated_dali_3d",
+          "type": "curated",
+          "passed": true,
+          "checks": [
+            {
+              "name": "has_itinerary",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "day_count",
+              "ok": true,
+              "detail": "expected=3, actual=3"
+            },
+            {
+              "name": "required_name_keywords_any",
+              "ok": true,
+              "detail": "need any of ['大理古城', '洱海', '喜洲']"
+            },
+            {
+              "name": "forbid_keywords",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "must_use_tools",
+              "ok": true,
+              "detail": "missing=[]; seen=['search_travel_guide', 'submit_itinerary']"
+            },
+            {
+              "name": "max_prompt_tokens",
+              "ok": true,
+              "detail": "prompt_tokens=12000, limit=50000"
+            },
+            {
+              "name": "require_tool_events",
+              "ok": true,
+              "detail": "types=['session_end', 'session_start', 'submit_accepted', 'tool_execution_end', 'tool_execution_start']"
+            },
+            {
+              "name": "require_session_end",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "tips_is_list",
+              "ok": true,
+              "detail": "type=list"
+            }
+          ]
+        },
+        {
+          "id": "golden_curated_beijing_2d",
+          "type": "curated",
+          "passed": true,
+          "checks": [
+            {
+              "name": "has_itinerary",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "day_count",
+              "ok": true,
+              "detail": "expected=2, actual=2"
+            },
+            {
+              "name": "required_name_keywords_any",
+              "ok": true,
+              "detail": "need any of ['故宫', '长城']"
+            },
+            {
+              "name": "forbid_keywords",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "must_use_tools",
+              "ok": true,
+              "detail": "missing=[]; seen=['search_travel_guide', 'submit_itinerary']"
+            },
+            {
+              "name": "max_prompt_tokens",
+              "ok": true,
+              "detail": "prompt_tokens=9000, limit=50000"
+            },
+            {
+              "name": "require_tool_events",
+              "ok": true,
+              "detail": "types=['submit_accepted', 'tool_execution_end', 'tool_execution_start']"
+            },
+            {
+              "name": "tips_is_list",
+              "ok": true,
+              "detail": "type=list"
+            }
+          ]
+        },
+        {
+          "id": "golden_curated_steer_budget",
+          "type": "curated",
+          "passed": true,
+          "checks": [
+            {
+              "name": "has_itinerary",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "day_count",
+              "ok": true,
+              "detail": "expected=2, actual=2"
+            },
+            {
+              "name": "required_name_keywords_any",
+              "ok": true,
+              "detail": "need any of ['宽窄巷子', '锦城公园', '1800']"
+            },
+            {
+              "name": "must_use_tools",
+              "ok": true,
+              "detail": "missing=[]; seen=['search_travel_guide', 'submit_itinerary']"
+            },
+            {
+              "name": "max_prompt_tokens",
+              "ok": true,
+              "detail": "prompt_tokens=11000, limit=50000"
+            },
+            {
+              "name": "require_tool_events",
+              "ok": true,
+              "detail": "types=['steer_received', 'submit_accepted', 'tool_execution_end', 'tool_execution_start']"
+            },
+            {
+              "name": "tips_is_list",
+              "ok": true,
+              "detail": "type=list"
+            }
+          ]
+        },
+        {
+          "id": "golden_dynamic_shanghai_poi_guard",
+          "type": "dynamic",
+          "passed": true,
+          "checks": [
+            {
+              "name": "has_itinerary",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "day_count",
+              "ok": true,
+              "detail": "expected=2, actual=2"
+            },
+            {
+              "name": "forbid_invented_poi",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "must_use_tools",
+              "ok": true,
+              "detail": "missing=[]; seen=['submit_dynamic_itinerary', 'web_search']"
+            },
+            {
+              "name": "required_phases",
+              "ok": true,
+              "detail": "expected_order=['research', 'plan', 'verify'], actual=['research', 'plan', 'verify']"
+            },
+            {
+              "name": "max_prompt_tokens",
+              "ok": true,
+              "detail": "prompt_tokens=42000, limit=80000"
+            },
+            {
+              "name": "require_tool_events",
+              "ok": true,
+              "detail": "types=['phase_end', 'phase_start', 'submit_accepted', 'tool_execution_end', 'tool_execution_start']"
+            },
+            {
+              "name": "tips_is_list",
+              "ok": true,
+              "detail": "type=list"
+            }
+          ]
+        },
+        {
+          "id": "golden_dynamic_verify_retry",
+          "type": "dynamic",
+          "passed": true,
+          "checks": [
+            {
+              "name": "has_itinerary",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "day_count",
+              "ok": true,
+              "detail": "expected=2, actual=2"
+            },
+            {
+              "name": "forbid_invented_poi",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "must_use_tools",
+              "ok": true,
+              "detail": "missing=[]; seen=['submit_dynamic_itinerary']"
+            },
+            {
+              "name": "required_phases",
+              "ok": true,
+              "detail": "expected_order=['research', 'plan', 'verify'], actual=['research', 'plan', 'verify', 'plan', 'verify']"
+            },
+            {
+              "name": "max_prompt_tokens",
+              "ok": true,
+              "detail": "prompt_tokens=68000, limit=100000"
+            },
+            {
+              "name": "require_tool_events",
+              "ok": true,
+              "detail": "types=['phase_end', 'phase_start', 'submit_accepted', 'verify_retry']"
+            },
+            {
+              "name": "tips_is_list",
+              "ok": true,
+              "detail": "type=list"
+            }
+          ]
+        },
+        {
+          "id": "golden_dynamic_tips_list",
+          "type": "dynamic",
+          "passed": true,
+          "checks": [
+            {
+              "name": "has_itinerary",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "day_count",
+              "ok": true,
+              "detail": "expected=2, actual=2"
+            },
+            {
+              "name": "forbid_invented_poi",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "must_use_tools",
+              "ok": true,
+              "detail": "missing=[]; seen=['submit_dynamic_itinerary']"
+            },
+            {
+              "name": "required_phases",
+              "ok": true,
+              "detail": "expected_order=['research', 'plan', 'verify'], actual=['research', 'plan', 'verify']"
+            },
+            {
+              "name": "max_prompt_tokens",
+              "ok": true,
+              "detail": "prompt_tokens=35000, limit=80000"
+            },
+            {
+              "name": "require_tool_events",
+              "ok": true,
+              "detail": "types=['phase_start', 'submit_accepted']"
+            },
+            {
+              "name": "tips_is_list",
+              "ok": true,
+              "detail": "type=list"
+            }
+          ]
+        }
+      ]
+    },
     "rag_retrieval": {
       "layer_id": "rag_retrieval",
       "passed": true,
@@ -23,25 +336,25 @@
           "西安"
         ],
         "strict_gold_cases": 2,
-        "top1_hits": 17,
+        "top1_hits": 18,
         "topk_hits": 18,
-        "top1_title_hit_rate": 0.9444444444444444,
+        "top1_title_hit_rate": 1.0,
         "topk_title_hit_rate": 1.0,
-        "legacy_top1_keyword_hit_rate": 0.9444444444444444,
+        "legacy_top1_keyword_hit_rate": 1.0,
         "required_keyword_coverage": "57/58",
-        "mrr": 0.9722222222222222,
+        "mrr": 1.0,
         "noise_count_total": 0,
         "noise_rate": 0.0,
         "cross_destination_pollution": 0,
-        "avg_latency_ms": 732.3222222222222,
-        "embedding_prompt_tokens_total": 1748,
-        "rerank_prompt_tokens_total": 34497
+        "avg_latency_ms": 1812.111111111111,
+        "embedding_prompt_tokens_total": 1837,
+        "rerank_prompt_tokens_total": 34913
       },
       "results": [
         {
           "id": "dali_sunset_easy_photo",
           "destination": "大理",
-          "query": "大理 洱海 苍山 自然风景 拍照 美食 轻松行程 日落 观景 双廊 才村 龙龛码头 洱海公园 喜洲古镇 大理古城 环海路 海景餐厅 白族菜 下午茶 傍晚 不早起 轻松 打卡 小吃 大理180度海景网红打卡地 景点 行程",
+          "query": "大理 洱海 环海西路 龙龛码头 才村码头 海舌公园 双廊 挖色 小普陀 洱海日落 夕阳观景 苍山 感通索道 苍山云海 喜洲古镇 稻田 大理古城 人民路 白族民居 拍照打卡 出片机位 海景咖啡馆 白族美食 酸辣鱼 乳扇 破酥包 喜洲粑粑 生皮 小吃街 慢节奏 睡到自然醒 午后出发 傍晚行程 半日游 轻松休闲 自然风景 拍照 美食 轻松 打卡 小吃 日落 大理180度海景网红打卡地",
           "gold_mode": "strict",
           "top1_title": "5. 经典三日行程参考",
           "top1_identity": "dali_guide.md|5. 经典三日行程参考",
@@ -54,28 +367,28 @@
           "noise_count": 0,
           "reciprocal_rank": 1.0,
           "pollution_count": 0,
-          "latency_ms": 2032.4,
-          "embedding_prompt_tokens": 97,
-          "rerank_prompt_tokens": 1953,
+          "latency_ms": 5519.7,
+          "embedding_prompt_tokens": 162,
+          "rerank_prompt_tokens": 2519,
           "titles": [
             "5. 经典三日行程参考",
             "2.5 大理180度海景网红打卡地",
-            "高端体验（人均 200 元以上）",
             "2.1 大理古城-南门楼",
-            "2.4 大理古城红龙井"
+            "2.4 大理古城红龙井",
+            "高端体验（人均 200 元以上）"
           ],
           "identities": [
             "dali_guide.md|5. 经典三日行程参考",
             "dali_guide.md|2.5 大理180度海景网红打卡地",
-            "dali_guide.md|高端体验（人均 200 元以上）",
             "dali_guide.md|2.1 大理古城-南门楼",
-            "dali_guide.md|2.4 大理古城红龙井"
+            "dali_guide.md|2.4 大理古城红龙井",
+            "dali_guide.md|高端体验（人均 200 元以上）"
           ]
         },
         {
           "id": "dali_culture_slow_trip",
           "destination": "大理",
-          "query": "大理 大理古城 喜洲古镇 双廊古镇 周城 白族文化 白族民居 扎染体验 三道茶 本主文化 崇圣寺三塔 寺庙 古城 古镇 文化体验 慢节奏 轻松 慢游 漫步 民俗 非遗 洱海周边 轻松行程 景点 文化 行程",
+          "query": "大理 大理古城 喜洲古镇 双廊古镇 周城 白族民居 严家大院 崇圣寺三塔 白族三道茶 扎染体验 白族文化 非遗手作 古镇漫步 慢节奏 轻松行程 文化深度体验 古镇 文化体验 轻松 景点 文化 行程",
           "gold_mode": "legacy_keyword_or",
           "top1_title": "2.2 崇圣寺三塔文化旅游区",
           "top1_identity": "dali_guide.md|2.2 崇圣寺三塔文化旅游区",
@@ -88,28 +401,28 @@
           "noise_count": 0,
           "reciprocal_rank": 1.0,
           "pollution_count": 0,
-          "latency_ms": 600.5,
-          "embedding_prompt_tokens": 92,
-          "rerank_prompt_tokens": 2073,
+          "latency_ms": 1685.3,
+          "embedding_prompt_tokens": 87,
+          "rerank_prompt_tokens": 1847,
           "titles": [
             "2.2 崇圣寺三塔文化旅游区",
             "2.4 大理古城红龙井",
-            "5. 经典三日行程参考",
             "2.1 大理古城-南门楼",
+            "5. 经典三日行程参考",
             "2.3 洋人街"
           ],
           "identities": [
             "dali_guide.md|2.2 崇圣寺三塔文化旅游区",
             "dali_guide.md|2.4 大理古城红龙井",
-            "dali_guide.md|5. 经典三日行程参考",
             "dali_guide.md|2.1 大理古城-南门楼",
+            "dali_guide.md|5. 经典三日行程参考",
             "dali_guide.md|2.3 洋人街"
           ]
         },
         {
           "id": "dali_food_budget",
           "destination": "大理",
-          "query": "大理 美食 特色餐饮 小吃 预算 人均消费 价格 花费 大理古城 人民路 洋人街 复兴路 白族菜 乳扇 饵块 喜洲粑粑 巍山耙肉饵丝 凉鸡米线 砂锅鱼 双廊 才村 龙龛码头 洱海 美食路线 当地餐馆 夜市 早餐 午餐 晚餐 适中节奏 一日游 半日游 古城周边 特色餐厅 平价小吃 适中 餐饮 人均 特色",
+          "query": "大理 美食 小吃 特色餐饮 白族菜 人均消费 花费 预算 性价比 平价 本地人推荐 大理古城 人民路 复兴路 小吃街 夜市 忠义市场 菜市场 喜洲古镇 喜洲粑粑 破酥粑粑 烤乳扇 饵丝 凉鸡米线 稀豆粉 大理砂锅鱼 酸辣鱼 生皮 木瓜鸡 雕梅扣肉 白族三道茶 烧烤 苍蝇馆子 美食打卡 逛吃路线 适中 餐饮 人均 特色",
           "gold_mode": "strict",
           "top1_title": "中档特色（人均 50-150 元）",
           "top1_identity": "dali_guide.md|中档特色（人均 50-150 元）",
@@ -122,28 +435,28 @@
           "noise_count": 0,
           "reciprocal_rank": 1.0,
           "pollution_count": 0,
-          "latency_ms": 626.1,
-          "embedding_prompt_tokens": 131,
-          "rerank_prompt_tokens": 2503,
+          "latency_ms": 1670.6,
+          "embedding_prompt_tokens": 141,
+          "rerank_prompt_tokens": 2603,
           "titles": [
             "中档特色（人均 50-150 元）",
             "经济实惠（人均 30 元以下）",
             "高端体验（人均 200 元以上）",
-            "5. 经典三日行程参考",
-            "2.4 大理古城红龙井"
+            "2.4 大理古城红龙井",
+            "5. 经典三日行程参考"
           ],
           "identities": [
             "dali_guide.md|中档特色（人均 50-150 元）",
             "dali_guide.md|经济实惠（人均 30 元以下）",
             "dali_guide.md|高端体验（人均 200 元以上）",
-            "dali_guide.md|5. 经典三日行程参考",
-            "dali_guide.md|2.4 大理古城红龙井"
+            "dali_guide.md|2.4 大理古城红龙井",
+            "dali_guide.md|5. 经典三日行程参考"
           ]
         },
         {
           "id": "chengdu_relax_food",
           "destination": "成都",
-          "query": "成都 宽窄巷子 锦里 人民公园 鹤鸣茶社 杜甫草堂 武侯祠 文殊院 青羊宫 川菜 火锅 串串 小吃 甜水面 龙抄手 钟水饺 担担面 钵钵鸡 茶馆 川剧变脸 慢生活 休闲 文化 美食 带父母 长辈友好 轻松 步行少 短途游 一日游 半日游 锦城公园 黄龙溪古镇 餐饮 人均 特色",
+          "query": "成都 宽窄巷子 锦里 武侯祠 杜甫草堂 人民公园 鹤鸣茶社 盖碗茶 茶馆 慢生活 休闲漫步 川剧变脸 蜀风雅韵 川菜 火锅 成都小吃 龙抄手 钟水饺 美食街 春熙路 太古里 熊猫基地 轻松行程 适合父母 长辈同行 不爬山 少走路 市区半日游 文化体验 美食 休闲 文化 轻松 小吃 锦城公园 黄龙溪古镇 餐饮",
           "gold_mode": "legacy_keyword_or",
           "top1_title": "5. 经典三日行程参考",
           "top1_identity": "chengdu_guide.md|5. 经典三日行程参考",
@@ -156,9 +469,9 @@
           "noise_count": 0,
           "reciprocal_rank": 1.0,
           "pollution_count": 0,
-          "latency_ms": 770.8,
-          "embedding_prompt_tokens": 124,
-          "rerank_prompt_tokens": 2160,
+          "latency_ms": 1631.1,
+          "embedding_prompt_tokens": 131,
+          "rerank_prompt_tokens": 2223,
           "titles": [
             "5. 经典三日行程参考",
             "2.1 宽窄巷子景区",
@@ -177,7 +490,7 @@
         {
           "id": "chengdu_food_deep",
           "destination": "成都",
-          "query": "成都美食 成都小吃 成都火锅 成都特色小吃 成都川菜 成都串串 成都钵钵鸡 成都甜水面 成都担担面 成都龙抄手 成都钟水饺 成都夫妻肺片 成都麻婆豆腐 成都兔头 成都冰粉 成都蛋烘糕 成都三大炮 成都糖油果子 成都苍蝇馆子 成都探店 成都美食路线 成都美食一日游 成都美食半日游 成都市井美食 宽窄巷子小吃 锦里小吃 春熙路美食 太古里美食 建设路小吃 玉林路美食 奎星楼街美食 人民公园美食 文殊院小吃 成都美食打卡 成都适中节奏旅行 成都 美食 小吃 火锅 适中 餐饮 人均 特色",
+          "query": "成都 美食 小吃 火锅 川菜 串串香 钵钵鸡 冒菜 担担面 龙抄手 钟水饺 兔头 甜水面 蛋烘糕 苍蝇馆子 老字号 宽窄巷子 锦里 建设路小吃街 玉林路 奎星楼街 美食街 探店 逛吃 美食之旅 三日行程 适中 餐饮 人均 特色",
           "gold_mode": "legacy_keyword_or",
           "top1_title": "中档特色（人均 50-150 元）",
           "top1_identity": "chengdu_guide.md|中档特色（人均 50-150 元）",
@@ -190,9 +503,9 @@
           "noise_count": 0,
           "reciprocal_rank": 1.0,
           "pollution_count": 0,
-          "latency_ms": 622.8,
-          "embedding_prompt_tokens": 182,
-          "rerank_prompt_tokens": 2690,
+          "latency_ms": 1535.5,
+          "embedding_prompt_tokens": 106,
+          "rerank_prompt_tokens": 2000,
           "titles": [
             "中档特色（人均 50-150 元）",
             "经济实惠（人均 30 元以下）",
@@ -211,7 +524,7 @@
         {
           "id": "chengdu_park_old_town_nature",
           "destination": "成都",
-          "query": "成都 自然风景 古镇 休闲 城市公园 慢节奏 轻松行程 浣花溪公园 人民公园 望江楼公园 青龙湖湿地公园 锦城湖公园 东湖公园 黄龙溪古镇 街子古镇 安仁古镇 洛带古镇 平乐古镇 青城山 都江堰 散步 喝茶 湿地 园林 周边游 两日游 适中 锦城公园 景点 打卡 行程",
+          "query": "成都 人民公园 浣花溪公园 望江楼公园 青龙湖湿地公园 锦城湖 黄龙溪古镇 街子古镇 洛带古镇 平乐古镇 安仁古镇 青城山 都江堰 自然风景 山水徒步 古镇漫游 公园散步 茶馆喝茶 休闲慢节奏 适中行程 周边一日游 古镇 休闲 适中 锦城公园 景点 打卡 行程",
           "gold_mode": "legacy_keyword_or",
           "top1_title": "2.3 黄龙溪古镇",
           "top1_identity": "chengdu_guide.md|2.3 黄龙溪古镇",
@@ -224,9 +537,9 @@
           "noise_count": 0,
           "reciprocal_rank": 1.0,
           "pollution_count": 0,
-          "latency_ms": 778.9,
-          "embedding_prompt_tokens": 110,
-          "rerank_prompt_tokens": 2017,
+          "latency_ms": 1608.6,
+          "embedding_prompt_tokens": 105,
+          "rerank_prompt_tokens": 1972,
           "titles": [
             "2.3 黄龙溪古镇",
             "2.2 锦城公园",
@@ -245,7 +558,7 @@
         {
           "id": "xian_history_culture",
           "destination": "西安",
-          "query": "西安 历史文化 古都 古迹 秦始皇兵马俑博物馆 陕西历史博物馆 大雁塔 西安城墙 碑林博物馆 大明宫国家遗址公园 汉阳陵 博物馆参观 历史讲解 遗址游览 古城漫步 唐文化体验 秦文化体验 深度游 适中节奏 历史 文化 适中 景点",
+          "query": "西安 兵马俑 秦始皇帝陵博物院 陕西历史博物馆 西安城墙 碑林博物馆 大雁塔 小雁塔 大明宫国家遗址公园 华清宫 汉阳陵 半坡遗址 钟鼓楼 回民街 古都文化 历史古迹 唐代文化 博物馆研学 考古遗址 深度讲解 文化深度游 适中节奏 历史 文化 古迹 适中 景点",
           "gold_mode": "legacy_keyword_or",
           "top1_title": "2.2 大明宫国家遗址公园",
           "top1_identity": "xian_guide.md|2.2 大明宫国家遗址公园",
@@ -258,9 +571,9 @@
           "noise_count": 0,
           "reciprocal_rank": 1.0,
           "pollution_count": 0,
-          "latency_ms": 756.4,
-          "embedding_prompt_tokens": 85,
-          "rerank_prompt_tokens": 1695,
+          "latency_ms": 1569.8,
+          "embedding_prompt_tokens": 100,
+          "rerank_prompt_tokens": 1830,
           "titles": [
             "2.2 大明宫国家遗址公园",
             "2.3 秦始皇帝陵博物院",
@@ -279,10 +592,10 @@
         {
           "id": "xian_food_night",
           "destination": "西安",
-          "query": "西安 美食 小吃 夜市 特色小吃 本地餐馆 回民街 洒金桥 大皮院 永兴坊 大唐不夜城 钟楼 鼓楼 城墙 美食路线 步行美食 半日游 一日游 本地人推荐 肉夹馍 羊肉泡馍 凉皮 甑糕 冰峰 臊子面 biangbiang面 葫芦鸡 柿子饼 镜糕 适中 餐饮 人均 特色",
+          "query": "西安 美食 小吃 夜市 回民街 永兴坊 洒金桥 大皮院 北院门 肉夹馍 羊肉泡馍 凉皮 biangbiang面 葫芦头 甑糕 本地餐馆 老字号 街头小吃 逛吃路线 夜市烧烤 美食街区 适中节奏 适中 餐饮 人均 特色",
           "gold_mode": "legacy_keyword_or",
-          "top1_title": "经济实惠（人均 30 元以下）",
-          "top1_identity": "xian_guide.md|经济实惠（人均 30 元以下）",
+          "top1_title": "中档特色（人均 50-150 元）",
+          "top1_identity": "xian_guide.md|中档特色（人均 50-150 元）",
           "top1_title_hit": true,
           "topk_title_hit": true,
           "legacy_top1_keyword_hit": true,
@@ -292,31 +605,31 @@
           "noise_count": 0,
           "reciprocal_rank": 1.0,
           "pollution_count": 0,
-          "latency_ms": 671.2,
-          "embedding_prompt_tokens": 113,
-          "rerank_prompt_tokens": 1961,
+          "latency_ms": 1643.3,
+          "embedding_prompt_tokens": 93,
+          "rerank_prompt_tokens": 1780,
           "titles": [
-            "经济实惠（人均 30 元以下）",
             "中档特色（人均 50-150 元）",
+            "经济实惠（人均 30 元以下）",
+            "高端体验（人均 200 元以上）",
             "5. 经典三日行程参考",
-            "2.2 大明宫国家遗址公园",
-            "2.1 西安千古情售票厅"
+            "经济型（200 元/晚以下）"
           ],
           "identities": [
-            "xian_guide.md|经济实惠（人均 30 元以下）",
             "xian_guide.md|中档特色（人均 50-150 元）",
+            "xian_guide.md|经济实惠（人均 30 元以下）",
+            "xian_guide.md|高端体验（人均 200 元以上）",
             "xian_guide.md|5. 经典三日行程参考",
-            "xian_guide.md|2.2 大明宫国家遗址公园",
-            "xian_guide.md|2.1 西安千古情售票厅"
+            "xian_guide.md|经济型（200 元/晚以下）"
           ]
         },
         {
           "id": "xian_family_study",
           "destination": "西安",
-          "query": "西安 兵马俑 陕西历史博物馆 大雁塔 西安城墙 碑林博物馆 汉阳陵 西安博物院 亲子研学 文化体验 历史教育 轻松节奏 不赶路 儿童友好 博物馆参观 考古体验 古城漫步 亲子 研学 文化 轻松 景点",
+          "query": "西安 亲子 研学 历史文化 兵马俑 秦始皇帝陵博物院 陕西历史博物馆 西安碑林博物馆 半坡博物馆 大明宫国家遗址公园 西安城墙 大雁塔 大唐不夜城 华清宫 古城 寺庙 博物馆讲解 考古体验 拓片制作 陶俑DIY 汉服体验 非遗手作 科普互动 亲子课堂 慢节奏 轻松行程 一日一景点 遛娃 寓教于乐 文化 轻松 景点",
           "gold_mode": "legacy_keyword_or",
-          "top1_title": "2.3 秦始皇帝陵博物院",
-          "top1_identity": "xian_guide.md|2.3 秦始皇帝陵博物院",
+          "top1_title": "2.2 大明宫国家遗址公园",
+          "top1_identity": "xian_guide.md|2.2 大明宫国家遗址公园",
           "top1_title_hit": true,
           "topk_title_hit": true,
           "legacy_top1_keyword_hit": true,
@@ -326,53 +639,53 @@
           "noise_count": 0,
           "reciprocal_rank": 1.0,
           "pollution_count": 0,
-          "latency_ms": 636.5,
-          "embedding_prompt_tokens": 77,
-          "rerank_prompt_tokens": 1632,
+          "latency_ms": 1556.9,
+          "embedding_prompt_tokens": 117,
+          "rerank_prompt_tokens": 1990,
           "titles": [
+            "2.2 大明宫国家遗址公园",
             "2.3 秦始皇帝陵博物院",
             "5. 经典三日行程参考",
-            "2.1 西安千古情售票厅",
-            "2.2 大明宫国家遗址公园",
-            "2.4 曲江池遗址公园"
+            "2.4 曲江池遗址公园",
+            "2.1 西安千古情售票厅"
           ],
           "identities": [
+            "xian_guide.md|2.2 大明宫国家遗址公园",
             "xian_guide.md|2.3 秦始皇帝陵博物院",
             "xian_guide.md|5. 经典三日行程参考",
-            "xian_guide.md|2.1 西安千古情售票厅",
-            "xian_guide.md|2.2 大明宫国家遗址公园",
-            "xian_guide.md|2.4 曲江池遗址公园"
+            "xian_guide.md|2.4 曲江池遗址公园",
+            "xian_guide.md|2.1 西安千古情售票厅"
           ]
         },
         {
           "id": "xiamen_couple_relax",
           "destination": "厦门",
-          "query": "厦门 鼓浪屿 海岛 文艺 美食 情侣 浪漫 轻松 慢游 日光岩 菽庄花园 皓月园 曾厝垵 沙坡尾 中山路 八市 环岛路 海边日落 咖啡馆 老街 夜景 漫步 逛吃 休闲 度假 小吃 餐饮 人均 特色",
+          "query": "厦门 鼓浪屿 日光岩 菽庄花园 钢琴博物馆 海岛 轮渡 沙坡尾 曾厝垵 中山路 骑楼 环岛路 海边散步 日落 文艺 咖啡馆 老别墅 拍照打卡 情侣 浪漫 情调 美食 小吃 海鲜 沙茶面 土笋冻 慢节奏 轻松 休闲 两日游 三日游 餐饮 人均 特色",
           "gold_mode": "legacy_keyword_or",
-          "top1_title": "经济实惠（人均 30 元以下）",
-          "top1_identity": "xiamen_guide.md|经济实惠（人均 30 元以下）",
-          "top1_title_hit": false,
+          "top1_title": "2.2 日光岩",
+          "top1_identity": "xiamen_guide.md|2.2 日光岩",
+          "top1_title_hit": true,
           "topk_title_hit": true,
-          "legacy_top1_keyword_hit": false,
+          "legacy_top1_keyword_hit": true,
           "legacy_topk_keyword_hit": true,
           "required_keyword_hits": 3,
           "required_keyword_total": 3,
           "noise_count": 0,
-          "reciprocal_rank": 0.5,
+          "reciprocal_rank": 1.0,
           "pollution_count": 0,
-          "latency_ms": 707.9,
-          "embedding_prompt_tokens": 93,
-          "rerank_prompt_tokens": 2029,
+          "latency_ms": 1621.7,
+          "embedding_prompt_tokens": 111,
+          "rerank_prompt_tokens": 2002,
           "titles": [
-            "经济实惠（人均 30 元以下）",
             "2.2 日光岩",
+            "经济实惠（人均 30 元以下）",
             "5. 经典三日行程参考",
             "中档特色（人均 50-150 元）",
             "2.1 鼓浪屿风景名胜区"
           ],
           "identities": [
-            "xiamen_guide.md|经济实惠（人均 30 元以下）",
             "xiamen_guide.md|2.2 日光岩",
+            "xiamen_guide.md|经济实惠（人均 30 元以下）",
             "xiamen_guide.md|5. 经典三日行程参考",
             "xiamen_guide.md|中档特色（人均 50-150 元）",
             "xiamen_guide.md|2.1 鼓浪屿风景名胜区"
@@ -381,7 +694,7 @@
         {
           "id": "xiamen_architecture_history",
           "destination": "厦门",
-          "query": "厦门 南普陀寺 胡里山炮台 文化 建筑 历史 寺庙 炮台遗址 近代海防 闽南建筑 鼓浪屿 历史街区 集美学村 曾厝垵 适中节奏 一日游 半日游 文化游览 建筑参观 历史探访 适中 景点",
+          "query": "厦门 南普陀寺 胡里山炮台 鼓浪屿 万国建筑群 菽庄花园 八卦楼 厦门大学 嘉庚建筑 集美学村 中山路骑楼老街 闽南古厝 寺庙参观 历史建筑 文化古迹 人文历史 慢节奏漫步 两日行程 文化 建筑 历史 适中 景点",
           "gold_mode": "legacy_keyword_or",
           "top1_title": "2.4 胡里山炮台",
           "top1_identity": "xiamen_guide.md|2.4 胡里山炮台",
@@ -394,28 +707,28 @@
           "noise_count": 0,
           "reciprocal_rank": 1.0,
           "pollution_count": 0,
-          "latency_ms": 617.4,
-          "embedding_prompt_tokens": 84,
-          "rerank_prompt_tokens": 1730,
+          "latency_ms": 1470.4,
+          "embedding_prompt_tokens": 93,
+          "rerank_prompt_tokens": 1843,
           "titles": [
             "2.4 胡里山炮台",
             "2.3 南普陀寺",
             "2.1 鼓浪屿风景名胜区",
-            "5. 经典三日行程参考",
-            "2.2 日光岩"
+            "2.2 日光岩",
+            "5. 经典三日行程参考"
           ],
           "identities": [
             "xiamen_guide.md|2.4 胡里山炮台",
             "xiamen_guide.md|2.3 南普陀寺",
             "xiamen_guide.md|2.1 鼓浪屿风景名胜区",
-            "xiamen_guide.md|5. 经典三日行程参考",
-            "xiamen_guide.md|2.2 日光岩"
+            "xiamen_guide.md|2.2 日光岩",
+            "xiamen_guide.md|5. 经典三日行程参考"
           ]
         },
         {
           "id": "xiamen_bike_sea",
           "destination": "厦门",
-          "query": "厦门 环岛路 海边骑行 自行车 海景 日落 白城沙滩 曾厝垵 黄厝海滩 演武大桥 休闲 轻松 海岸线 骑行路线 看海 放松 骑行 景点 打卡 行程",
+          "query": "厦门 环岛路 骑行 自行车 海边 海景 椰风寨 黄厝海滩 白城沙滩 曾厝垵 演武大桥观景平台 五缘湾 日落 黄昏 海滨休闲 轻松慢节奏 漫步 咖啡 度假 放松 休闲 轻松 景点 打卡 行程",
           "gold_mode": "legacy_keyword_or",
           "top1_title": "5. 经典三日行程参考",
           "top1_identity": "xiamen_guide.md|5. 经典三日行程参考",
@@ -428,28 +741,28 @@
           "noise_count": 0,
           "reciprocal_rank": 1.0,
           "pollution_count": 0,
-          "latency_ms": 641.5,
-          "embedding_prompt_tokens": 71,
-          "rerank_prompt_tokens": 1620,
+          "latency_ms": 1564.2,
+          "embedding_prompt_tokens": 86,
+          "rerank_prompt_tokens": 1755,
           "titles": [
             "5. 经典三日行程参考",
             "2.4 胡里山炮台",
+            "舒适型（200-500 元/晚）",
             "2.1 鼓浪屿风景名胜区",
-            "2.2 日光岩",
-            "舒适型（200-500 元/晚）"
+            "2.2 日光岩"
           ],
           "identities": [
             "xiamen_guide.md|5. 经典三日行程参考",
             "xiamen_guide.md|2.4 胡里山炮台",
+            "xiamen_guide.md|舒适型（200-500 元/晚）",
             "xiamen_guide.md|2.1 鼓浪屿风景名胜区",
-            "xiamen_guide.md|2.2 日光岩",
-            "xiamen_guide.md|舒适型（200-500 元/晚）"
+            "xiamen_guide.md|2.2 日光岩"
           ]
         },
         {
           "id": "sanya_beach_resort",
           "destination": "三亚",
-          "query": "三亚 亚龙湾 海棠湾 三亚湾 大东海 海滩 度假 放松 轻松 海景房 度假酒店 泡沙滩 躺平 休闲 沙滩 海滨 慢节奏 行程 天涯海角 鹿回头 景点 打卡",
+          "query": "三亚 亚龙湾 海棠湾 三亚湾 大东海 海滩 沙滩 泡沙滩 日光浴 海边散步 看海 日落 度假酒店 海景房 无边泳池 酒店泡池 慢节奏 轻松行程 休闲度假 放松 躺平 什么都不干 度假 轻松 行程 天涯海角 鹿回头 景点 打卡",
           "gold_mode": "legacy_keyword_or",
           "top1_title": "5. 经典三日行程参考",
           "top1_identity": "sanya_guide.md|5. 经典三日行程参考",
@@ -462,28 +775,28 @@
           "noise_count": 0,
           "reciprocal_rank": 1.0,
           "pollution_count": 0,
-          "latency_ms": 737.3,
-          "embedding_prompt_tokens": 69,
-          "rerank_prompt_tokens": 1552,
+          "latency_ms": 1726.1,
+          "embedding_prompt_tokens": 92,
+          "rerank_prompt_tokens": 1759,
           "titles": [
             "5. 经典三日行程参考",
-            "高端型（500 元/晚以上）",
             "2.4 天涯海角游览区-天涯石",
             "2.5 海棠广场直升机网红打卡基地",
+            "高端型（500 元/晚以上）",
             "2.2 鹿回头风景区"
           ],
           "identities": [
             "sanya_guide.md|5. 经典三日行程参考",
-            "sanya_guide.md|高端型（500 元/晚以上）",
             "sanya_guide.md|2.4 天涯海角游览区-天涯石",
             "sanya_guide.md|2.5 海棠广场直升机网红打卡基地",
+            "sanya_guide.md|高端型（500 元/晚以上）",
             "sanya_guide.md|2.2 鹿回头风景区"
           ]
         },
         {
           "id": "sanya_family_relax",
           "destination": "三亚",
-          "query": "三亚 家庭游 亲子 海滩 亚龙湾 三亚湾 大东海 海棠湾 椰梦长廊 沙滩漫步 海边散步 轻松 慢节奏 文化景区 南山文化旅游区 南山寺 海上观音 天涯海角 大小洞天 崖州古城 槟榔谷 黎苗文化 鹿回头 蜈支洲岛 海岛游 观光 休闲 文化 沙滩 行程 景点 打卡",
+          "query": "三亚 家庭游 亲子 亚龙湾 大东海 三亚湾 海滩 沙滩戏水 赶海 蜈支洲岛 南山文化旅游区 南山寺 天涯海角 大小洞天 崖州古城 文化景区 轻松慢节奏 休闲度假 一日游玩法 文化 轻松 沙滩 行程 鹿回头 景点 打卡",
           "gold_mode": "legacy_keyword_or",
           "top1_title": "5. 经典三日行程参考",
           "top1_identity": "sanya_guide.md|5. 经典三日行程参考",
@@ -496,31 +809,31 @@
           "noise_count": 0,
           "reciprocal_rank": 1.0,
           "pollution_count": 0,
-          "latency_ms": 593.8,
-          "embedding_prompt_tokens": 107,
-          "rerank_prompt_tokens": 1905,
+          "latency_ms": 1578.7,
+          "embedding_prompt_tokens": 90,
+          "rerank_prompt_tokens": 1747,
           "titles": [
             "5. 经典三日行程参考",
-            "2.3 南山寺",
             "2.4 天涯海角游览区-天涯石",
             "2.2 鹿回头风景区",
+            "2.3 南山寺",
             "2.1 三亚千古情景区"
           ],
           "identities": [
             "sanya_guide.md|5. 经典三日行程参考",
-            "sanya_guide.md|2.3 南山寺",
             "sanya_guide.md|2.4 天涯海角游览区-天涯石",
             "sanya_guide.md|2.2 鹿回头风景区",
+            "sanya_guide.md|2.3 南山寺",
             "sanya_guide.md|2.1 三亚千古情景区"
           ]
         },
         {
           "id": "sanya_seafood_culture",
           "destination": "三亚",
-          "query": "三亚 南山寺 南山文化旅游区 寺庙祈福 文化体验 海鲜 新鲜海鲜 第一市场 春园海鲜广场 火车头万人海鲜广场 海鲜加工 海南菜 文昌鸡 清补凉 椰子鸡 滨海漫步 日落观景 轻松半日游 一日慢游 适中节奏 美食 文化 适中 小吃 餐饮 人均 特色",
+          "query": "三亚 南山寺 南山文化旅游区 海上观音 崖州古城 寺庙祈福 文化古迹 第一市场 海鲜加工 新鲜海鲜 本地美食 特色小吃 适中节奏 休闲行程 美食 海鲜 文化 适中 小吃 椰子鸡 餐饮 人均",
           "gold_mode": "legacy_keyword_or",
-          "top1_title": "中档特色（人均 50-150 元）",
-          "top1_identity": "sanya_guide.md|中档特色（人均 50-150 元）",
+          "top1_title": "2.3 南山寺",
+          "top1_identity": "sanya_guide.md|2.3 南山寺",
           "top1_title_hit": true,
           "topk_title_hit": true,
           "legacy_top1_keyword_hit": true,
@@ -530,28 +843,28 @@
           "noise_count": 0,
           "reciprocal_rank": 1.0,
           "pollution_count": 0,
-          "latency_ms": 530.4,
-          "embedding_prompt_tokens": 96,
-          "rerank_prompt_tokens": 2013,
+          "latency_ms": 1513.9,
+          "embedding_prompt_tokens": 75,
+          "rerank_prompt_tokens": 1803,
           "titles": [
-            "中档特色（人均 50-150 元）",
             "2.3 南山寺",
             "高端体验（人均 200 元以上）",
-            "经济实惠（人均 30 元以下）",
-            "5. 经典三日行程参考"
+            "5. 经典三日行程参考",
+            "中档特色（人均 50-150 元）",
+            "经济实惠（人均 30 元以下）"
           ],
           "identities": [
-            "sanya_guide.md|中档特色（人均 50-150 元）",
             "sanya_guide.md|2.3 南山寺",
             "sanya_guide.md|高端体验（人均 200 元以上）",
-            "sanya_guide.md|经济实惠（人均 30 元以下）",
-            "sanya_guide.md|5. 经典三日行程参考"
+            "sanya_guide.md|5. 经典三日行程参考",
+            "sanya_guide.md|中档特色（人均 50-150 元）",
+            "sanya_guide.md|经济实惠（人均 30 元以下）"
           ]
         },
         {
           "id": "beijing_history_palace",
           "destination": "北京",
-          "query": "北京 故宫 天安门 皇家文化 历史文化 古迹 中轴线 宫殿 城楼 广场 红墙 琉璃瓦 太庙 景山 第一次 经典 适中节奏 历史 文化 适中 景点",
+          "query": "北京 故宫 天安门广场 升旗仪式 景山公园 天坛 颐和园 北海公园 恭王府 雍和宫 皇家文化 历史古迹 中轴线 明清皇城 首次到访经典行程 适中节奏 文化讲解 博物馆 历史 文化 古迹 适中 景点",
           "gold_mode": "legacy_keyword_or",
           "top1_title": "5. 经典三日行程参考",
           "top1_identity": "beijing_guide.md|5. 经典三日行程参考",
@@ -564,28 +877,28 @@
           "noise_count": 0,
           "reciprocal_rank": 1.0,
           "pollution_count": 0,
-          "latency_ms": 606.5,
-          "embedding_prompt_tokens": 65,
-          "rerank_prompt_tokens": 1596,
+          "latency_ms": 1593.1,
+          "embedding_prompt_tokens": 79,
+          "rerank_prompt_tokens": 1722,
           "titles": [
             "5. 经典三日行程参考",
             "2.2 故宫博物院",
+            "2.3 颐和园",
             "2.1 天安门广场",
-            "2.4 南锣鼓巷-雨儿胡同网红小巷打卡位",
-            "经济实惠（人均 30 元以下）"
+            "2.4 南锣鼓巷-雨儿胡同网红小巷打卡位"
           ],
           "identities": [
             "beijing_guide.md|5. 经典三日行程参考",
             "beijing_guide.md|2.2 故宫博物院",
+            "beijing_guide.md|2.3 颐和园",
             "beijing_guide.md|2.1 天安门广场",
-            "beijing_guide.md|2.4 南锣鼓巷-雨儿胡同网红小巷打卡位",
-            "beijing_guide.md|经济实惠（人均 30 元以下）"
+            "beijing_guide.md|2.4 南锣鼓巷-雨儿胡同网红小巷打卡位"
           ]
         },
         {
           "id": "beijing_food_local",
           "destination": "北京",
-          "query": "北京 老北京特色美食 小吃 烤鸭 炸酱面 前门大街 大栅栏 南锣鼓巷 什刹海 簋街 牛街 护国寺小吃 全聚德 便宜坊 方砖厂69号炸酱面 胡同美食 老字号 美食探店 城市漫步 轻松行程 美食 特色 轻松 餐饮 人均",
+          "query": "北京 老北京美食 北京烤鸭 炸酱面 特色小吃 簋街 南锣鼓巷小吃 护国寺小吃 前门大街 王府井小吃街 牛街清真美食 卤煮火烧 爆肚 豆汁焦圈 铜锅涮肉 胡同美食探店 老字号餐厅 轻松慢节奏 美食街区闲逛 美食 小吃 特色 轻松 餐饮 人均",
           "gold_mode": "legacy_keyword_or",
           "top1_title": "经济实惠（人均 30 元以下）",
           "top1_identity": "beijing_guide.md|经济实惠（人均 30 元以下）",
@@ -598,28 +911,28 @@
           "noise_count": 0,
           "reciprocal_rank": 1.0,
           "pollution_count": 0,
-          "latency_ms": 595.2,
-          "embedding_prompt_tokens": 98,
-          "rerank_prompt_tokens": 1886,
+          "latency_ms": 1529.7,
+          "embedding_prompt_tokens": 105,
+          "rerank_prompt_tokens": 1949,
           "titles": [
             "经济实惠（人均 30 元以下）",
             "中档特色（人均 50-150 元）",
-            "2.4 南锣鼓巷-雨儿胡同网红小巷打卡位",
             "高端体验（人均 200 元以上）",
+            "2.4 南锣鼓巷-雨儿胡同网红小巷打卡位",
             "5. 经典三日行程参考"
           ],
           "identities": [
             "beijing_guide.md|经济实惠（人均 30 元以下）",
             "beijing_guide.md|中档特色（人均 50-150 元）",
-            "beijing_guide.md|2.4 南锣鼓巷-雨儿胡同网红小巷打卡位",
             "beijing_guide.md|高端体验（人均 200 元以上）",
+            "beijing_guide.md|2.4 南锣鼓巷-雨儿胡同网红小巷打卡位",
             "beijing_guide.md|5. 经典三日行程参考"
           ]
         },
         {
           "id": "beijing_family_study",
           "destination": "北京",
-          "query": "北京 天安门广场 故宫博物院 亲子研学 历史文化 轻松游 博物馆 古迹 中轴线 文化体验 儿童友好 亲子 研学 文化 轻松 景点",
+          "query": "北京 亲子 研学 历史文化 天安门广场 故宫博物院 升旗仪式 国家博物馆 景山公园 天坛 颐和园 博物馆讲解 儿童研学课程 轻松慢节奏 一日行程 文化 轻松 景点",
           "gold_mode": "legacy_keyword_or",
           "top1_title": "5. 经典三日行程参考",
           "top1_identity": "beijing_guide.md|5. 经典三日行程参考",
@@ -632,23 +945,142 @@
           "noise_count": 0,
           "reciprocal_rank": 1.0,
           "pollution_count": 0,
-          "latency_ms": 656.2,
-          "embedding_prompt_tokens": 54,
-          "rerank_prompt_tokens": 1482,
+          "latency_ms": 1599.4,
+          "embedding_prompt_tokens": 64,
+          "rerank_prompt_tokens": 1569,
           "titles": [
             "5. 经典三日行程参考",
             "2.1 天安门广场",
             "2.2 故宫博物院",
-            "2.4 南锣鼓巷-雨儿胡同网红小巷打卡位",
-            "经济型（200 元/晚以下）"
+            "2.3 颐和园",
+            "2.4 南锣鼓巷-雨儿胡同网红小巷打卡位"
           ],
           "identities": [
             "beijing_guide.md|5. 经典三日行程参考",
             "beijing_guide.md|2.1 天安门广场",
             "beijing_guide.md|2.2 故宫博物院",
-            "beijing_guide.md|2.4 南锣鼓巷-雨儿胡同网红小巷打卡位",
-            "beijing_guide.md|经济型（200 元/晚以下）"
+            "beijing_guide.md|2.3 颐和园",
+            "beijing_guide.md|2.4 南锣鼓巷-雨儿胡同网红小巷打卡位"
           ]
+        }
+      ]
+    },
+    "trip_live": {
+      "layer_id": "trip_live",
+      "passed": true,
+      "skipped": false,
+      "skip_reason": null,
+      "error": null,
+      "summary": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "pass_rate": 1.0,
+        "failed_ids": [],
+        "avg_latency_ms": 60717.4
+      },
+      "results": [
+        {
+          "id": "live_dali_3d",
+          "type": "curated",
+          "passed": true,
+          "checks": [
+            {
+              "name": "has_itinerary",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "day_count",
+              "ok": true,
+              "detail": "expected=3, actual=3"
+            },
+            {
+              "name": "required_name_keywords_any",
+              "ok": true,
+              "detail": "need any of ['洱海', '古城', '喜洲', '双廊', '崇圣']"
+            },
+            {
+              "name": "forbid_keywords",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "must_use_tools",
+              "ok": true,
+              "detail": "missing=[]; seen=['get_weather_forecast', 'search_travel_guide', 'submit_itinerary']"
+            },
+            {
+              "name": "max_prompt_tokens",
+              "ok": true,
+              "detail": "prompt_tokens=10126, limit=120000"
+            },
+            {
+              "name": "require_tool_events",
+              "ok": true,
+              "detail": "types=['enrich_progress', 'session_end', 'session_start', 'submit_accepted', 'tool_execution_end', 'tool_execution_start', 'turn_end', 'turn_start']"
+            },
+            {
+              "name": "tips_is_list",
+              "ok": true,
+              "detail": "type=list"
+            }
+          ],
+          "latency_ms": 43920.9,
+          "destination_resolved": "大理",
+          "coverage_tier": "curated",
+          "mode": "live"
+        },
+        {
+          "id": "live_beijing_2d",
+          "type": "curated",
+          "passed": true,
+          "checks": [
+            {
+              "name": "has_itinerary",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "day_count",
+              "ok": true,
+              "detail": "expected=2, actual=2"
+            },
+            {
+              "name": "required_name_keywords_any",
+              "ok": true,
+              "detail": "need any of ['故宫', '天安门', '长城', '颐和园', '景山']"
+            },
+            {
+              "name": "forbid_keywords",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "name": "must_use_tools",
+              "ok": true,
+              "detail": "missing=[]; seen=['get_weather_forecast', 'search_travel_guide', 'submit_itinerary']"
+            },
+            {
+              "name": "max_prompt_tokens",
+              "ok": true,
+              "detail": "prompt_tokens=20846, limit=120000"
+            },
+            {
+              "name": "require_tool_events",
+              "ok": true,
+              "detail": "types=['enrich_progress', 'session_end', 'session_start', 'submit_accepted', 'tool_execution_end', 'tool_execution_start', 'turn_end', 'turn_start']"
+            },
+            {
+              "name": "tips_is_list",
+              "ok": true,
+              "detail": "type=list"
+            }
+          ],
+          "latency_ms": 77513.8,
+          "destination_resolved": "北京",
+          "coverage_tier": "curated",
+          "mode": "live"
         }
       ]
     }
@@ -660,9 +1092,9 @@
     "embedding_model": "qwen3.7-text-embedding-flash",
     "chunk_count": 79,
     "ingested_at": "2026-12-11T06:39:47.674223+00:00",
-    "status": "gate_failed",
+    "status": "published",
     "source": "manifest"
   },
-  "git_sha": "73378d5",
-  "archive_path": "D:\\shoubull\\zhilv-yuntu\\backend\\eval\\reports\\history\\20261211T071801Z_eval_hub_quality_008d334df84d_73378d5.json"
+  "git_sha": "1c31fec",
+  "archive_path": "D:\\shoubull\\zhilv-yuntu\\backend\\eval\\reports\\history\\20261218T054502Z_eval_hub_full_008d334df84d_1c31fec.json"
 }
